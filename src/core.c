@@ -1,0 +1,204 @@
+#include "n57/core.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+const N57Definition n57_definition[N57_SIGNALS] = {
+ {"RPM","rpm",0,6000,2000}, {"Refrigerante","C",-50,150,5000},
+ {"Aceite","C",-50,180,5000}, {"Admision absoluta","hPa",100,4500,2000},
+ {"Atmosferica","hPa",400,1200,5000}, {"Par motor","Nm",-300,1000,2000},
+ {"Turbo objetivo abs.","hPa",100,4500,2000}, {"Rail","bar",0,2500,2000},
+ {"Rail objetivo","bar",0,2500,2000}, {"Admision","C",-50,150,5000},
+ {"Caudal aire","g/s",0,600,2000}, {"Inyeccion","mg/ciclo",0,200,2000},
+ {"Escape","C",-50,1100,5000}, {"Entrada DPF","C",-50,1100,5000},
+ {"Diferencial DPF","hPa",-20,1000,15000}, {"Hollin","g",0,200,15000},
+ {"Ceniza","g",0,500,15000}, {"Regenerando","",0,1,15000},
+ {"Desde regeneracion","km",0,50000,15000}, {"Acelerador","%",0,100,2000},
+ {"Correccion 1","mg/ciclo",-20,20,2000}, {"Correccion 2","mg/ciclo",-20,20,2000},
+ {"Correccion 3","mg/ciclo",-20,20,2000}, {"Correccion 4","mg/ciclo",-20,20,2000},
+ {"Correccion 5","mg/ciclo",-20,20,2000}, {"Correccion 6","mg/ciclo",-20,20,2000},
+ {"Turbo relativo","bar",-1,4,2000}, {"Potencia estimada","kW",-200,600,2000}
+};
+
+void n57_init(N57Model *m, int demo)
+{
+ memset(m,0,sizeof *m);
+ m->demo=demo!=0; m->units_cv=1;
+ m->favorites[0]=N57_RPM; m->favorites[1]=N57_BOOST; m->favorites[2]=N57_OIL;
+ strcpy(m->status,demo?"DEMO - sin conexion al vehiculo":"DDE sin identificar");
+ strcpy(m->identity,demo?"N57 3.0 / datos simulados":"Sin identificacion verificada");
+}
+
+int n57_sample(N57Model *m,unsigned id,double value,uint32_t stamp,unsigned source)
+{
+ N57Sample *s;
+ if(id>=N57_SIGNALS || source<N57_DIAG || source>N57_DEMO ||
+    (m->demo && source!=N57_DEMO) || (!m->demo && source==N57_DEMO)) return -1;
+ s=&m->sample[id];
+ if(value!=value || value<n57_definition[id].min || value>n57_definition[id].max) {
+  s->quality=N57_REJECTED; return -1;
+ }
+ s->value=value; s->stamp=stamp; s->source=source; s->quality=N57_VALID;
+ if(!m->peak_valid[id] || value>m->peaks[id]) {m->peaks[id]=value;m->peak_valid[id]=1;}
+ return 0;
+}
+
+int n57_valid(const N57Model *m,unsigned id,uint32_t now)
+{
+ return id<N57_SIGNALS && m->sample[id].quality==N57_VALID &&
+        (uint32_t)(now-m->sample[id].stamp)<n57_definition[id].ttl;
+}
+
+static int synchronized(const N57Sample *a,const N57Sample *b)
+{
+ return a->source==b->source &&
+  ((uint32_t)(a->stamp-b->stamp)<=200u || (uint32_t)(b->stamp-a->stamp)<=200u);
+}
+
+void n57_derive(N57Model *m,uint32_t now)
+{
+ N57Sample *rpm=&m->sample[N57_RPM], *torque=&m->sample[N57_TORQUE];
+ m->sample[N57_POWER].quality=N57_MISSING;
+ m->sample[N57_BOOST].quality=N57_MISSING;
+ if(n57_valid(m,N57_RPM,now) && n57_valid(m,N57_TORQUE,now) && synchronized(rpm,torque))
+  n57_sample(m,N57_POWER,torque->value*rpm->value*0.00010471975511966,
+             (uint32_t)(now-rpm->stamp)>(uint32_t)(now-torque->stamp)?rpm->stamp:torque->stamp,rpm->source);
+ if(n57_valid(m,N57_MAP,now) && n57_valid(m,N57_BARO,now) &&
+    m->sample[N57_MAP].source==m->sample[N57_BARO].source)
+  n57_sample(m,N57_BOOST,(m->sample[N57_MAP].value-m->sample[N57_BARO].value)/1000.0,
+             m->sample[N57_MAP].stamp,m->sample[N57_MAP].source);
+}
+
+void n57_tick(N57Model *m,uint32_t now)
+{
+ N57Point *p; unsigned i;
+ n57_derive(m,now);
+ if(m->history_count && (uint32_t)(now-m->history_stamp)<1000u) return;
+ p=&m->history[m->history_head]; memset(p,0,sizeof *p);p->stamp=now;
+ for(i=0;i<3;i++) if(n57_valid(m,m->favorites[i],now)) {
+  p->valid|=1u<<i;p->value[i]=m->sample[m->favorites[i]].value;
+ }
+ m->history_head=(m->history_head+1u)%N57_HISTORY;
+ if(m->history_count<N57_HISTORY) ++m->history_count;
+ m->history_stamp=now;
+}
+
+void n57_demo(N57Model *m,uint32_t now)
+{
+ unsigned i; double load=0.5+0.5*sin((double)(now%30000u)/4774.65);
+ if(!m->demo) return;
+ for(i=0;i<N57_SIGNALS;i++) {
+  double v=0;
+  switch(i) {
+  case N57_RPM:v=800+3400*load;break;
+  case N57_COOLANT:v=89+3*load;break;
+  case N57_OIL:v=97+8*load;break;
+  case N57_MAP:v=1000+1600*load;break;
+  case N57_BARO:v=1005;break;
+  case N57_TORQUE:v=65+430*load;break;
+  case N57_BOOST_TARGET:v=1050+1600*load;break;
+  case N57_RAIL:v=320+1200*load;break;
+  case N57_RAIL_TARGET:v=340+1200*load;break;
+  case N57_IAT:v=30+9*load;break;
+  case N57_MAF:v=15+140*load;break;
+  case N57_INJECTION:v=8+62*load;break;
+  case N57_EGT:v=180+420*load;break;
+  case N57_EGT_DPF:v=170+380*load;break;
+  case N57_DPF_DIFF:v=8+65*load;break;
+  case N57_SOOT:v=18.4;break;
+  case N57_ASH:v=32.8;break;
+  case N57_REGEN_DISTANCE:v=246;break;
+  case N57_PEDAL:v=100*load;break;
+  default:if(i>=N57_CORR1 && i<=N57_CORR6)v=((int)i-22)*0.12;break;
+  }
+  if(i<N57_BOOST) n57_sample(m,i,v,now,N57_DEMO);
+ }
+ n57_derive(m,now);
+}
+
+int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
+{
+ unsigned count;
+ if(!pressed) return N57_CMD_NONE;
+ if(steps>24) steps=24;
+ if(!steps) steps=1;
+ if(key==2) {if(m->detail){m->detail=0;return N57_CMD_NONE;}return N57_CMD_EXIT;}
+ if(key==8) {
+  if(m->page==N57_DIAG_PAGE) return N57_CMD_DTC;
+  if(m->page==N57_SETTINGS) {
+   if(m->selected==0)m->units_cv=!m->units_cv;
+   else if(m->selected==1)return N57_CMD_LOG;
+   else if(m->selected==2)return N57_CMD_EXPORT;
+   else if(m->selected==3){memset(m->peak_valid,0,sizeof m->peak_valid);}
+   return N57_CMD_NONE;
+  }
+  m->detail=!m->detail;return N57_CMD_NONE;
+ }
+ if(m->page==N57_SETTINGS && m->selected>=4 && m->selected<=6 && (key==11 || key==12)){
+  unsigned at=m->selected-4;double step=at==2?0.1:5.0;
+  double max=at==2?4.0:180.0,min=at==2?0.5:60.0;
+  double next=m->limits[at]+(key==12?step:-step);
+  if(m->limits[at]==0 && key==12)next=min;
+  if(next<min)next=0;
+  if(next>max)next=max;
+  m->limits[at]=next;
+ }else if(key==9 || key==10) {
+  count=m->page==N57_SETTINGS?7u:(unsigned)N57_SIGNALS;
+  m->selected=(m->selected+(key==10?1u:count-1u))%count;
+ } else if(m->detail && (key==11 || key==12)) {
+  if(key==12){m->favorites[m->favorite_slot]=m->selected;m->favorite_slot=(m->favorite_slot+1u)%3u;}
+  else m->favorite_slot=(m->favorite_slot+2u)%3u;
+  m->history_count=0; m->history_head=0;
+ } else if(key==13 || key==14 || key==11 || key==12) {
+  m->page=(m->page+((key==13 || key==12)?steps:(N57_PAGES-steps%N57_PAGES)))%N57_PAGES;
+  m->selected=0;m->detail=0;
+ }
+ return N57_CMD_NONE;
+}
+
+unsigned n57_interval(unsigned id,unsigned page)
+{
+ unsigned base;
+ if(id>=N57_BOOST) return 0;
+ base=n57_definition[id].ttl==15000?5000u:(n57_definition[id].ttl==5000?1000u:100u);
+ if(page!=N57_ENGINE && (id==N57_RAIL || id==N57_RAIL_TARGET ||
+    id==N57_INJECTION || id==N57_MAF || (id>=N57_CORR1 && id<=N57_CORR6))) base=1000;
+ return base;
+}
+
+int n57_wire_sample(char *out,size_t cap,unsigned id,const N57Sample *s)
+{
+ if(cap<N57_WIRE_MAX || id>=N57_BOOST) return -1;
+ if(s->quality!=N57_VALID)return sprintf(out,"N57/1 X %u",id);
+ return sprintf(out,"N57/1 S %u %.9g %lu %u",id,s->value,(unsigned long)s->stamp,s->source);
+}
+
+int n57_wire_read(N57Model *m,const char *wire,size_t bytes)
+{
+ char b[N57_WIRE_MAX];unsigned id,source;unsigned long stamp;double value;int n=0;
+ if(!bytes || bytes>=sizeof b || memchr(wire,0,bytes)) return -1;
+ memcpy(b,wire,bytes);b[bytes]=0;
+ if(sscanf(b,"N57/1 X %u %n",&id,&n)==1 && n && !b[n] && id<N57_BOOST){
+  m->sample[id].quality=N57_MISSING;return 0;
+ }
+ n=0;
+ if(sscanf(b,"N57/1 S %u %lf %lu %u %n",&id,&value,&stamp,&source,&n)!=4 ||
+    !n || b[n] || stamp>0xffffffffUL || id>=N57_BOOST) return -1;
+ return n57_sample(m,id,value,(uint32_t)stamp,source);
+}
+
+double n57_display_value(const N57Model *m,unsigned id)
+{
+ return m->sample[id].value*(id==N57_POWER && m->units_cv?1.3596216173:1.0);
+}
+const char *n57_display_unit(const N57Model *m,unsigned id)
+{
+ return id==N57_POWER && m->units_cv?"CV":n57_definition[id].unit;
+}
+unsigned n57_alert(const N57Model *m,uint32_t now)
+{
+ static const unsigned ids[]={N57_COOLANT,N57_OIL,N57_BOOST};unsigned i,mask=0;
+ for(i=0;i<3;i++)if(m->limits[i]>0 && n57_valid(m,ids[i],now) && m->sample[ids[i]].value>m->limits[i])mask|=1u<<i;
+ return mask;
+}

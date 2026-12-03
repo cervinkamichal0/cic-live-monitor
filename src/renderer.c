@@ -1,0 +1,102 @@
+#include "n57/ui.h"
+#include "n57/ipc.h"
+#include "n57/storage.h"
+#include "cicfw/gfx.h"
+#include <dlfcn.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+static volatile sig_atomic_t stopped;
+static void stop(int s){(void)s;stopped=1;}
+typedef struct {
+ const CicFwGfxV1 *api;void *ctx;unsigned char *pixels;unsigned width,height;int error;
+} Frame;
+static void flush(lv_disp_drv_t *drv,const lv_area_t *a,lv_color_t *c)
+{
+ Frame *f=drv->user_data;int y;unsigned row=(unsigned)(a->x2-a->x1+1);
+ if(a->x1<0 || a->y1<0 || a->x2>=(int)f->width || a->y2>=(int)f->height)f->error=1;
+ if(!f->error){
+  for(y=a->y1;y<=a->y2;y++)memcpy(f->pixels+((unsigned)y*f->width+(unsigned)a->x1)*4,
+                                 c+(y-a->y1)*row,row*4);
+  if(lv_disp_flush_is_last(drv) && f->api->present(f->ctx,f->pixels,f->width*4))f->error=1;
+ }
+ lv_disp_flush_ready(drv);
+}
+static const CicFwGfxV1 *provider(const char *path,void **library)
+{
+ CicFwGfxQueryFn query;const CicFwGfxV1 *api;
+ if(!path || path[0]!='/')return NULL;
+ *library=dlopen(path,RTLD_NOW|RTLD_LOCAL);if(!*library)return NULL;
+ query=(CicFwGfxQueryFn)dlsym(*library,CICFW_GFX_QUERY_SYMBOL);if(!query)return NULL;
+ api=query();if(!api || api->abi_major!=CICFW_GFX_ABI_MAJOR || api->struct_size<sizeof *api ||
+               !api->open || !api->present || !api->close || !api->restore)return NULL;
+ return api;
+}
+int main(int argc,char **argv)
+{
+ void *library=NULL;Frame frame;N57Model model;N57Ui ui;const CicFwGfxV1 *api;
+ lv_disp_draw_buf_t buffer;lv_disp_drv_t driver;lv_disp_t *display=NULL;lv_color_t *draw=NULL;
+ char ui_path[96],ctl[96],super[96],settings[448],packet[N57_WIRE_MAX];
+ uint32_t last,now,paint,alive;int width=0,height=0,fd=-1,result=1,ui_ready=0;
+ memset(&frame,0,sizeof frame);
+ if(argc==3 && !strcmp(argv[1],"--restore")){
+  api=provider(argv[2],&library);result=api?api->restore():-1;
+  if(library)dlclose(library);return result?1:0;
+ }
+ if(argc!=5 || strlen(argv[1])>60 || strlen(argv[2])>380 ||
+   (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify")))return 64;
+ signal(SIGTERM,stop);signal(SIGINT,stop);signal(SIGHUP,stop);signal(SIGPIPE,SIG_IGN);
+ snprintf(ui_path,sizeof ui_path,"%s/ui",argv[1]);snprintf(ctl,sizeof ctl,"%s/ctl",argv[1]);
+ snprintf(super,sizeof super,"%s/super",argv[1]);snprintf(settings,sizeof settings,"%s/settings.ini",argv[2]);
+ fd=n57_ipc_open(ui_path);if(fd<0)goto finish;
+ api=provider(argv[3],&library);if(!api){fprintf(stderr,"CFW graphics SDK unavailable\n");goto finish;}
+ if(api->open(&frame.ctx,&width,&height)){fprintf(stderr,"CFW overlay unavailable\n");goto finish;}
+ frame.api=api;
+ if(width<640 || height<400 || width>2048 || height>1024 || sizeof(lv_color_t)!=4)goto finish;
+ frame.width=(unsigned)width;frame.height=(unsigned)height;
+ frame.pixels=calloc((size_t)width*(unsigned)height,4);draw=malloc((size_t)width*32*sizeof *draw);
+ if(!frame.pixels || !draw)goto finish;
+ lv_init();lv_disp_draw_buf_init(&buffer,draw,NULL,(unsigned)width*32u);
+ lv_disp_drv_init(&driver);driver.hor_res=width;driver.ver_res=height;
+ driver.flush_cb=flush;driver.user_data=&frame;driver.draw_buf=&buffer;
+ display=lv_disp_drv_register(&driver);if(!display)goto finish;
+ if(n57_ui_init(&ui,width,height))goto finish;ui_ready=1;
+ n57_init(&model,!strcmp(argv[4],"--demo"));n57_settings_load(settings,&model);
+ if(!strcmp(argv[4],"--identify"))model.page=N57_DIAG_PAGE;
+ last=paint=alive=n57_now();n57_ipc_send(fd,super,"N57/1 READY");result=0;
+ while(!stopped && !frame.error){
+  int n;now=n57_now();
+  while((n=n57_ipc_recv(fd,packet,sizeof packet))>0){
+   unsigned key,steps,pressed;int used=0;
+   if(!strncmp(packet,"N57/1 S ",8) || !strncmp(packet,"N57/1 X ",8))n57_wire_read(&model,packet,(size_t)n);
+   else if(sscanf(packet,"N57/1 K %u %u %u %n",&key,&steps,&pressed,&used)==3 && used && !packet[used]){
+    int command=n57_key(&model,key,steps,pressed);
+    if(command==N57_CMD_EXIT){n57_ipc_send(fd,super,"N57/1 EXIT");stopped=1;}
+    else if(command==N57_CMD_DTC)n57_ipc_send(fd,ctl,"N57/1 DTC");
+    else if(command==N57_CMD_LOG)n57_ipc_send(fd,ctl,model.logging?"N57/1 LOG 0":"N57/1 LOG 1");
+    else if(command==N57_CMD_EXPORT)n57_ipc_send(fd,ctl,"N57/1 EXPORT");
+    snprintf(packet,sizeof packet,"N57/1 PAGE %u",model.page);n57_ipc_send(fd,ctl,packet);
+    if(n57_settings_save(settings,&model))strcpy(model.status,"No se pudieron guardar ajustes");
+   }else if(!strncmp(packet,"N57/1 T ",8))snprintf(model.status,sizeof model.status,"%.95s",packet+8);
+   else if(!strncmp(packet,"N57/1 I ",8))snprintf(model.identity,sizeof model.identity,"%.95s",packet+8);
+   else if(!strncmp(packet,"N57/1 D ",8)){
+    if(!strcmp(packet+8,"CLEAR"))model.dtc_count=0;
+    else if(model.dtc_count<8){snprintf(model.dtc[model.dtc_count],64,"%.63s",packet+8);++model.dtc_count;}
+   }else if(sscanf(packet,"N57/1 LOGSTATE %u %u",&key,&steps)==2){model.logging=key!=0;model.log_error=steps!=0;}
+  }
+  n57_tick(&model,now);lv_tick_inc((uint32_t)(now-last));last=now;
+  if((uint32_t)(now-paint)>=100u){n57_ui_update(&ui,&model,now);paint=now;}
+  lv_timer_handler();
+  if((uint32_t)(now-alive)>=300u){n57_ipc_send(fd,super,"N57/1 ALIVE");alive=now;}
+  n57_sleep(20);
+ }
+ if(frame.error)result=1;
+finish:
+ if(ui_ready)n57_ui_finish(&ui);
+ if(display)lv_disp_remove(display);
+ if(frame.api && frame.ctx && frame.api->close(frame.ctx))result=1;
+ free(draw);free(frame.pixels);if(library)dlclose(library);
+ n57_ipc_close(fd,ui_path);return result;
+}

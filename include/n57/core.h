@@ -1,0 +1,50 @@
+#ifndef N57_CORE_H
+#define N57_CORE_H
+#include <stddef.h>
+#include <stdint.h>
+#define N57_VERSION "0.1.0"
+#define N57_HISTORY 301
+#define N57_PAGES 6
+#define N57_WIRE_MAX 192
+enum N57Signal {
+ N57_RPM, N57_COOLANT, N57_OIL, N57_MAP, N57_BARO, N57_TORQUE,
+ N57_BOOST_TARGET, N57_RAIL, N57_RAIL_TARGET, N57_IAT, N57_MAF,
+ N57_INJECTION, N57_EGT, N57_EGT_DPF, N57_DPF_DIFF, N57_SOOT,
+ N57_ASH, N57_REGEN, N57_REGEN_DISTANCE, N57_PEDAL,
+ N57_CORR1, N57_CORR2, N57_CORR3, N57_CORR4, N57_CORR5, N57_CORR6,
+ N57_BOOST, N57_POWER, N57_SIGNALS
+};
+enum N57Quality { N57_MISSING, N57_VALID, N57_REJECTED };
+enum N57Source { N57_DIAG=1, N57_CIC=2, N57_DEMO=3 };
+enum N57Page { N57_DRIVE, N57_ENGINE, N57_DPF, N57_CHARTS, N57_DIAG_PAGE, N57_SETTINGS };
+enum N57Command { N57_CMD_NONE, N57_CMD_EXIT, N57_CMD_DTC, N57_CMD_LOG, N57_CMD_EXPORT };
+typedef struct { const char *name, *unit; double min, max; uint32_t ttl; } N57Definition;
+typedef struct { double value; uint32_t stamp; unsigned source, quality; } N57Sample;
+typedef struct { double value[3]; unsigned valid; uint32_t stamp; } N57Point;
+typedef struct {
+ N57Sample sample[N57_SIGNALS];
+ N57Point history[N57_HISTORY];
+ unsigned history_head, history_count, page, selected, detail, demo;
+ unsigned favorites[3], favorite_slot, units_cv, logging, log_error;
+ double limits[3]; /* Personal upper limits: coolant C, oil C, relative boost bar. 0=off. */
+ uint32_t history_stamp;
+ double peaks[N57_SIGNALS];
+ unsigned peak_valid[N57_SIGNALS];
+ char identity[96], status[96], dtc[8][64];
+ unsigned dtc_count;
+} N57Model;
+extern const N57Definition n57_definition[N57_SIGNALS];
+void n57_init(N57Model *m, int demo);
+int n57_sample(N57Model *m, unsigned id, double value, uint32_t stamp, unsigned source);
+int n57_valid(const N57Model *m, unsigned id, uint32_t now);
+void n57_derive(N57Model *m, uint32_t now);
+void n57_tick(N57Model *m, uint32_t now);
+void n57_demo(N57Model *m, uint32_t now);
+int n57_key(N57Model *m, unsigned key, unsigned steps, unsigned pressed);
+unsigned n57_interval(unsigned id, unsigned page);
+int n57_wire_sample(char *out, size_t cap, unsigned id, const N57Sample *s);
+int n57_wire_read(N57Model *m, const char *wire, size_t bytes);
+double n57_display_value(const N57Model *m, unsigned id);
+const char *n57_display_unit(const N57Model *m, unsigned id);
+unsigned n57_alert(const N57Model *m,uint32_t now);
+#endif

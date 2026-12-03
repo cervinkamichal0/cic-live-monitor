@@ -1,0 +1,14 @@
+{
+  "cfw": {
+    "revision": "pending-framework-sdk-commit",
+    "framework_abi": 3,
+    "module_abi": 1,
+    "gfx_abi": 1
+  },
+  "lvgl": {
+    "version": "8.3.11",
+    "commit": "74d0a816a440eea53e030c4f1af842a94f7ce3d3",
+    "sha256": "9a28236db180e5634c32acaef10ffaf242f2b52c71ad63db82f238b8b76a1936",
+    "url": "https://codeload.github.com/lvgl/lvgl/tar.gz/74d0a816a440eea53e030c4f1af842a94f7ce3d3"
+  }
+}
