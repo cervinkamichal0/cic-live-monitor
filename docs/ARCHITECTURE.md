@@ -91,3 +91,11 @@ El código genérico y sus pruebas viven en `cic-plugin-framework`, desarrollado
 el agente framework_sdk. Este repositorio fija la revisión de ese SDK; no contiene
 una copia, submódulo ni parche automático del framework. Sin CFW compatible la
 app no se abre. El build solo lee sus headers públicos.
+
+## Dependencia gráfica compartida (0.2.0)
+
+CFW proporciona LVGL compilado, cabeceras y configuración. `n57-render` enlaza
+`libcicfw-lvgl8.so.1` del HDD con ruta explícita; solo la UI es código del plugin.
+El adaptador native no enlaza LVGL. `n57-restore` recupera el overlay sin LVGL;
+la diagnosis tampoco depende del motor gráfico. El SDK puede distribuirse sin
+checkout Git; inventario/hashes y huella de cabeceras quedan verificados y fijados.

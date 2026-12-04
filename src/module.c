@@ -5,6 +5,9 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef __QNXNTO__
+#include "cicfw/lvgl.h"
+#endif
 #ifndef N57_MODULE_TEST
 #include "n57/ipc.h"
 #include <sys/stat.h>
@@ -56,15 +59,18 @@ static void *worker(void *unused)
  (void)unused;
  for(;;){
   unsigned desired,active,visible,generation;char dir[384],data[384],gfx[384],parent[24];
+  int render_status=0,render_exited=0;
   pthread_mutex_lock(&mutex);active=g.active;desired=g.desired;visible=g.visible;
   generation=g.generation;strcpy(dir,g.dir);strcpy(data,g.data);strcpy(gfx,g.gfx);pthread_mutex_unlock(&mutex);
   if(!active || !visible)desired=0;
-  if((mode && (mode!=desired || epoch!=generation || render<=0)) || (render>0 && waitpid(render,&status,WNOHANG)==render)){
+  if(render>0)render_exited=waitpid(render,&render_status,WNOHANG)==render;
+  if((mode && (mode!=desired || epoch!=generation || render<=0)) || render_exited){
    int unexpected=mode && mode==desired && epoch==generation;
+   int incompatible=render_exited && WIFEXITED(render_status) && WEXITSTATUS(render_status)==78;
    stop_child(render);stop_child(collect);render=collect=0;
    /* Only the CFW provider may reclaim a dead renderer's overlay. */
-   snprintf(exe,sizeof exe,"%s/n57-render",dir);
-   {int rescue=n57_spawn(exe,"--restore",gfx,(char*)0);if(rescue>0){
+   snprintf(exe,sizeof exe,"%s/n57-restore",dir);
+   {int rescue=n57_spawn(exe,gfx,(char*)0);if(rescue>0){
      unsigned i;for(i=0;i<40;i++){if(waitpid(rescue,&status,WNOHANG)==rescue)break;n57_sleep(50);}
      if(i==40)stop_child(rescue);
    }}
@@ -72,11 +78,16 @@ static void *worker(void *unused)
    if(owned){unlink(ui);unlink(ctl);rmdir(base);owned=0;}
    mode=0;ready=0;
    pthread_mutex_lock(&mutex);g.running=0;pthread_mutex_unlock(&mutex);
-   if(unexpected && active)failure("Render detenido; volver a abrir");
+   if(unexpected && active)failure(incompatible?"Actualizar CFW: LVGL incompatible":"Render detenido; volver a abrir");
    continue; /* Never restart from a stale desired snapshot. */
   }
   if(!active)break;
   if(!mode && desired){
+#ifdef __QNXNTO__
+   if(access(CICFW_LVGL_LIBRARY,R_OK)){
+    failure("Actualizar CFW: falta LVGL compartido");continue;
+   }
+#endif
    const char *arg=desired==1?"--demo":(desired==3?"--identify":"--real");
    unsigned attempt;
    pthread_mutex_lock(&mutex);

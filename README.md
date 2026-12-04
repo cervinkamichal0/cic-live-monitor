@@ -11,7 +11,7 @@ Desarrollo local. No instalada ni probada en vehículo.
 | Área | Estado |
 |---|---|
 | Modelo, cálculos, caducidad, iDrive, favoritos, avisos personales | Implementados; tests host |
-| LVGL 8.3.11: seis pantallas | Render real host a 1280×480 y 800×480 |
+| LVGL 8.3.11 proporcionado por CFW | Seis pantallas; N57 compila solo su interfaz contra el SDK compartido |
 | Módulo native CFW + renderer + recolector | Build SH4 y regresiones POSIX; ejecución QNX pendiente |
 | Transporte HSFZ local para medición | Sesión persistente, alive/NACK/pending y trabajos dinámicos; servidor simulado y procesos Linux |
 | Perfil N57, unidades y cadencias | 26 señales contrastadas con EdiabasLib en host; **identidad/ruta/validación E90 pendientes** |
@@ -67,22 +67,26 @@ python tools/build.py --sh4
 ```
 
 `QNX_HOST` y `QNX_TARGET` permiten cambiar la ubicación del toolchain.
-`LVGL_ARCHIVE` permite usar un tar local: se comprueba su SHA256. En su ausencia,
-el build descarga la revisión fijada. `--sdk` y `--lvgl-archive` equivalen a esas
-variables. `--dev` permite un SDK de trabajo y **no emite un paquete de release**.
-La caché y todos los artefactos quedan en `out/` de este repositorio.
+El SDK CFW 0.7 (`out/sdk` o el ZIP SDK extraído) incluye LVGL 8.3.11
+compilado, cabeceras, configuración y manifiesto con hashes. `--sdk` acepta ese
+SDK exportado; no hace falta el checkout CFW. N57 no descarga ni compila fuentes
+LVGL y no distribuye una copia del motor ni un `lv_conf.h` propio.
+`--dev` permite un SDK de trabajo y **no emite un paquete de release**.
+Para las pruebas host, generar también la biblioteca host desde CFW:
+`python tools/build_lvgl.py --host`.
 
 En Windows el entorno restringido puede bloquear sockets localhost y el runtime
 antiguo del compilador QNX. Las pruebas de red solo usan un servidor simulado local.
 
 ## Instalación mediante CFW
 
-El build genera `out/n57-monitor-0.1.0-cfw.zip` con:
+El build genera `out/n57-monitor-0.2.0-cfw.zip` con:
 
 ```text
 plugins/n57-monitor/plugin.ini
 plugins/n57-monitor/n57_monitor.so
 plugins/n57-monitor/n57-render
+plugins/n57-monitor/n57-restore
 plugins/n57-monitor/n57-collect
 plugins/n57-monitor/n57-probe
 ```
@@ -136,7 +140,8 @@ de la unidad elegida para mostrar. La app no borra datos privados al desinstalar
 - [Contrato y ciclo de vida](docs/ARCHITECTURE.md)
 - [Perfiles y prueba de vehículo](docs/DATA_AND_VALIDATION.md)
 
-LVGL se distribuye bajo MIT con su licencia incluida. No se distribuyen PRG,
+CFW distribuye LVGL bajo MIT, con su licencia. N57 0.2.0 requiere la biblioteca
+compartida de CFW 0.7 y comprueba su contrato antes de crear la interfaz. No se distribuyen PRG,
 firmware, bibliotecas BMW, stubs de enlace, credenciales ni claves.
 
 ## Referencia diagnóstica host

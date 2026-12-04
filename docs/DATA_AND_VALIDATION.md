@@ -135,3 +135,11 @@ Salir con BACK o MENU. El supervisor termina los hijos, y el proveedor CFW retir
 su displayable. Si un rescate falla se conserva el bloqueo/recibo del proveedor;
 no borrar esos archivos a ciegas ni iniciar otro overlay. Conservar logs y seguir
 la recuperación documentada por CFW. No hay cambios en flash ni en Android Auto.
+
+## LVGL de CFW (N57 0.2.0)
+
+La UI host se valida contra una biblioteca compartida, no recompilando LVGL en
+el plugin. El renderer SH4 exige SONAME/RPATH de CFW. El SDK exportado comprueba
+inventario y hashes, y el lock fija cabeceras públicas y biblioteca SH4.
+La recuperación del overlay usa `n57-restore`, sin dependencia de LVGL, y el
+supervisor muestra el motivo de incompatibilidad. Coche y cargador QNX pendientes.

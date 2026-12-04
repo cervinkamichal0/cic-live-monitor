@@ -26,7 +26,12 @@ int main(int argc,char **argv){
  }else if(!strcmp(argv[3],"queue")){
   key.key=2;m->event(self,CICFW_MOD_EV_KEY,2,&key);assert(!returned);
   m->event(self,CICFW_MOD_EV_KEY,2,&key);assert(returned==1);
- }else {n57_sleep(200);assert(async_returned==1);}
+ }else {n57_sleep(200);assert(async_returned==1);
+  if(!strcmp(argv[3],"incompatible")){
+   char rows[4][CICFW_ROW_MAX];assert(m->rows(self,rows,4)==4);
+   assert(strstr(rows[3],"LVGL incompatible"));
+  }
+ }
  m->shutdown(self);before=async_returned;free(h);n57_sleep(1200);assert(before==async_returned);
  puts("supervisor lifecycle OK");return 0;
 }

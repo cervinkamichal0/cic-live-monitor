@@ -1,4 +1,5 @@
 #include "n57/ui.h"
+#include "cicfw/lvgl.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,7 @@ int main(int argc,char **argv){
  lv_disp_draw_buf_t buffer;lv_disp_drv_t drv;lv_disp_t *display;lv_color_t *draw;
  N57Ui ui;N57Model m;unsigned i,page;char name[128];
  static const char *names[]={"drive","engine","dpf","charts","diagnosis","settings"};
+ assert(!strcmp(cicfw_lvgl_contract(),CICFW_LVGL_CONTRACT));
  width=argc>1?(unsigned)atoi(argv[1]):1280;height=480;
  pixels=calloc(width*height,4);draw=malloc(width*32*sizeof *draw);assert(pixels && draw);
  lv_init();lv_disp_draw_buf_init(&buffer,draw,NULL,width*32);

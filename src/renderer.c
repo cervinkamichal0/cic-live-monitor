@@ -3,6 +3,7 @@
 #include "n57/storage.h"
 #include "n57/control.h"
 #include "cicfw/gfx.h"
+#include "cicfw/lvgl.h"
 #include <dlfcn.h>
 #include <signal.h>
 #include <stdio.h>
@@ -43,10 +44,10 @@ int main(int argc,char **argv)
  uint32_t last,now,paint,alive,dtc_generation=0;N57Pending pending;
  unsigned long parent;char *end;int width=0,height=0,fd=-1,result=1,ui_ready=0;
  memset(&frame,0,sizeof frame);
- if(argc==3 && !strcmp(argv[1],"--restore")){
-  api=provider(argv[2],&library);result=api?api->restore():-1;
-  if(library)dlclose(library);return result?1:0;
+ if(strcmp(cicfw_lvgl_contract(),CICFW_LVGL_CONTRACT)){
+  fprintf(stderr,"Actualizar CFW: LVGL incompatible con N57\n");return 78;
  }
+ if(argc==2 && !strcmp(argv[1],"--check-lvgl"))return 0;
  if(argc!=6 || strlen(argv[1])>60 || strlen(argv[2])>380 ||
    (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify")))return 64;
  parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;

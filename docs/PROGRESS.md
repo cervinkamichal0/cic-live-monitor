@@ -110,3 +110,24 @@
   mensaje P atómico y validación previa de ambos valores. Regresión de modelo
   y prueba Linux con cola saturada; publicación y reconexión vuelven a pasar.
 - SH4 y paquete: reconstruidos y verificados con el SDK fijado; QNX/E90 pendientes.
+
+## LVGL compartido de CFW — 2026-12-04
+
+- N57 0.2.0 compila solo la interfaz, usando cabeceras/configuración/biblioteca
+  del SDK CFW 0.7. Sin descarga ni compilación LVGL en el plugin.
+- Contrato comprobado antes de crear objetos; ELF exige NEEDED/RPATH de CFW.
+- Recuperación mediante `n57-restore`, sin dependencia LVGL, incluso cuando falta
+  o es incompatible. El supervisor conserva el código de error y avisa en Apps.
+- SDK verifica inventario, hashes y huella pública fijada; build SH4 y UI host
+  realizados. Pruebas finales y recibos se registran al terminar esta migración.
+
+- Validación final: Windows 38 tests, 30 PASS y 8 POSIX omitidas; Linux 8/8
+  integración y 6/6 build PASS. Regresión adicional de cabeceras sin pin: PASS.
+- CFW host suite y build SH4 completos: OK. UI compartida 800/1280: OK.
+- Revisión independiente: SDK de plataformas antiguas invalidado por huella,
+  inventario exacto y cabeceras fijadas, exit78 propagado y rescate sin LVGL.
+- CFW fijado a c3c3f55; paquete N57 0.2.0 y SDK extraído sin Git verificados.
+- Binario renderer reducido de 610344 a 35760 bytes (el motor lo aporta CFW).
+- La suite host completa bajo Linux conserva fallos previos de macros POSIX con
+  C99 estricto; se ejecutó por separado la suite POSIX prevista para Linux.
+- No se ha desplegado al coche ni actualizado el USB E:. No se ha hecho push.

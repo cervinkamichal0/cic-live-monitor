@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -10,6 +11,33 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 
 class BuildTests(unittest.TestCase):
+    def test_self_consistent_but_unpinned_headers_are_rejected(self):
+        spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
+        build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)
+        with tempfile.TemporaryDirectory() as t:
+            sdk=Path(t);files={}
+            for name in ('cicfw/module.h','cicfw/gfx.h','cicfw/lvgl.h',
+                         'cicfw/lvgl_config.h','lvgl/lvgl.h','lv_conf.h'):
+                path=sdk/'include'/name;path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_bytes(b'changed');files['include/'+name]=hashlib.sha256(b'changed').hexdigest()
+            manifest=dict(files=files,revision=build.LOCK['cfw']['revision'],dirty_headers=False,
+                          contract=build.LOCK['lvgl']['contract'],soname=build.LOCK['lvgl']['soname'])
+            (sdk/'lvgl-sdk.json').write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError,'Unpinned SDK headers'):
+                build.sdk_check(sdk)
+            with self.assertRaisesRegex(ValueError,'library missing'):
+                build.sdk_check(sdk,dev=True,platform='sh4')
+
+    def test_sdk_rejects_file_omitted_from_manifest(self):
+        spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
+        build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)
+        with tempfile.TemporaryDirectory() as t:
+            sdk=Path(t);(sdk/'include').mkdir()
+            (sdk/'include/untracked.h').write_bytes(b'changed')
+            (sdk/'lvgl-sdk.json').write_text(json.dumps({'files':{}}))
+            with self.assertRaisesRegex(ValueError,'inventory'):
+                build.sdk_check(sdk,dev=True)
+
     def test_reference_revision_matches_dependency_lock(self):
         spec=importlib.util.spec_from_file_location('reference_prepare',ROOT/'tools/prepare_reference.py')
         prepare=importlib.util.module_from_spec(spec);spec.loader.exec_module(prepare)
@@ -32,12 +60,25 @@ class BuildTests(unittest.TestCase):
             with zipfile.ZipFile(path,'w') as z:z.writestr('plugins/n57-monitor/plugin.ini','[plugin]\nid=n57-monitor\n')
             with self.assertRaises(ValueError):verify.verify_package(path)
 
-    def test_dependency_hash_is_enforced(self):
+    def test_sdk_hash_is_enforced(self):
         spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
         build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)
         with tempfile.TemporaryDirectory() as t:
-            path=Path(t)/'fake.tar.gz';path.write_bytes(b'wrong')
-            with self.assertRaisesRegex(ValueError,'SHA256'):
-                build.prepare_lvgl(path)
+            sdk=Path(t);(sdk/'include/cicfw').mkdir(parents=True)
+            (sdk/'include/cicfw/module.h').write_bytes(b'changed')
+            (sdk/'lvgl-sdk.json').write_text(json.dumps({'files':{
+                'include/cicfw/module.h':'0'*64}}))
+            with self.assertRaisesRegex(ValueError,'hash'):
+                build.sdk_check(sdk,dev=True)
+
+    def test_ui_compiles_only_plugin_sources(self):
+        spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
+        build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)
+        from unittest.mock import Mock
+        compiler=Mock()
+
+        with patch.object(build,'sha',return_value='0'*64):
+            build.build_ui(compiler,Path('/exported/sdk'))
+        self.assertEqual([call.args[0] for call in compiler.compile.call_args_list],[ROOT/'src/ui.c'])
 
 if __name__=='__main__':unittest.main()

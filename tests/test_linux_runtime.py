@@ -33,7 +33,7 @@ class RuntimeTests(unittest.TestCase):
     @classmethod
     def build_renderer(cls):
         sdk=Path(os.environ.get('CFW_SDK_DIR','/cfw'))
-        dep=ROOT/'out/deps/lvgl'
+        if not (sdk/'lvgl-sdk.json').is_file():sdk=sdk/'out/sdk'
         fake=cls.out/'fake_gfx.c'
         fake.write_text('''#include "cicfw/gfx.h"
 #include <stdio.h>
@@ -47,11 +47,37 @@ static const CicFwGfxV1 api={1,sizeof(CicFwGfxV1),open_,present_,close_,restore_
 const CicFwGfxV1 *cicfw_gfx_query(void){return &api;}
 ''')
         subprocess.run(['gcc','-shared','-fPIC','-I'+str(sdk/'include'),str(fake),'-o',str(cls.out/'fake-gfx.so')],check=True)
+        subprocess.run(['gcc','-std=c99','-I'+str(sdk/'include'),str(ROOT/'src/restore.c'),
+                        '-ldl','-o',str(cls.out/'n57-restore')],check=True)
         sources=[ROOT/'src'/s for s in ('core.c','control.c','ipc.c','storage.c','ui.c','renderer.c')]
-        sources+=sorted((dep/'src').rglob('*.c'))
-        subprocess.run(['gcc','-std=gnu99','-Os','-DLV_CONF_INCLUDE_SIMPLE','-I'+str(ROOT/'src'),
-                        '-I'+str(ROOT/'include'),'-I'+str(dep),'-I'+str(sdk/'include'),
-                        *map(str,sources),'-lm','-ldl','-o',str(cls.out/'n57-render')],check=True)
+        subprocess.run(['gcc','-std=gnu99','-Os','-DLV_CONF_INCLUDE_SIMPLE',
+                        '-I'+str(ROOT/'include'),'-I'+str(sdk/'include/lvgl'),'-I'+str(sdk/'include'),
+                        *map(str,sources),str(sdk/'lib/linux/libcicfw-lvgl8.so.1'),
+                        '-Wl,-rpath,'+str(sdk/'lib/linux'),'-lm','-ldl','-o',str(cls.out/'n57-render')],check=True)
+
+    def test_renderer_rejects_mismatched_lvgl_before_opening_overlay(self):
+        self.build_renderer()
+        sdk=Path(os.environ.get('CFW_SDK_DIR','/cfw'))
+        if not (sdk/'lvgl-sdk.json').is_file():sdk=sdk/'out/sdk'
+        import json
+        manifest=json.loads((sdk/'lvgl-sdk.json').read_text())
+        contract=manifest['contract'].encode()
+        data=(sdk/'lib/linux/libcicfw-lvgl8.so.1').read_bytes()
+        self.assertIn(contract,data)
+        bad=self.out/'bad-lvgl';bad.mkdir()
+        (bad/'libcicfw-lvgl8.so.1').write_bytes(data.replace(contract,b'X'*len(contract)))
+        result=subprocess.run([str(self.out/'n57-render'),'--check-lvgl'],
+                 env=dict(os.environ,LD_LIBRARY_PATH=str(bad)),capture_output=True,text=True)
+        self.assertEqual(result.returncode,78,result.stderr)
+        self.assertIn('LVGL incompatible',result.stderr)
+
+    def test_restore_does_not_depend_on_lvgl(self):
+        self.build_renderer()
+        result=subprocess.run([str(self.out/'n57-restore'),str(self.out/'fake-gfx.so')],
+                             capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        imports=subprocess.check_output(['readelf','-d',str(self.out/'n57-restore')],text=True)
+        self.assertNotIn('libcicfw-lvgl',imports)
 
     def test_renderer_closes_provider_when_supervisor_dies(self):
         self.build_renderer()
@@ -123,7 +149,7 @@ const CicFwGfxV1 *cicfw_gfx_query(void){return &api;}
             except ProcessLookupError:pass
 
     def test_supervisor_failure_focus_and_startup_queue(self):
-        for scenario in ('failure','focus','queue'):
+        for scenario in ('failure','incompatible','focus','queue'):
             binary=self.out/('bin-'+scenario);binary.mkdir();data=self.out/('data-'+scenario)
             script='#!'+sys.executable+'\n'+'''
 import os,socket,sys,time
@@ -132,6 +158,7 @@ if len(sys.argv)>1 and sys.argv[1]=='--restore':sys.exit(0)
 base=Path(sys.argv[1]);log=Path(__file__).parent/'runs.txt'
 with log.open('a') as f:f.write('START\\n')
 if Path(__file__).parent.name=='bin-failure':sys.exit(1)
+if Path(__file__).parent.name=='bin-incompatible':sys.exit(78)
 s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM);s.bind(str(base/'ui'));s.settimeout(.03)
 s.sendto(b'N57/1 READY',str(base/'super'))
 while True:
