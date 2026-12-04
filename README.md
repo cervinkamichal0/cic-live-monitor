@@ -80,7 +80,7 @@ antiguo del compilador QNX. Las pruebas de red solo usan un servidor simulado lo
 
 ## Instalación mediante CFW
 
-El build genera `out/n57-monitor-0.2.0-cfw.zip` con:
+El build genera `out/n57-monitor-0.2.1-cfw.zip` con:
 
 ```text
 plugins/n57-monitor/plugin.ini

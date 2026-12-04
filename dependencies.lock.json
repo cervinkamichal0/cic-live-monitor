@@ -1,6 +1,6 @@
 {
   "cfw": {
-    "revision": "c3c3f55ddfac59efbbd93e55fd1975077d2f2e84",
+    "revision": "0f0853e546319c6db8e9c42ab6ad753a973ac0f3",
     "framework_abi": 3,
     "module_abi": 1,
     "gfx_abi": 1
@@ -15,7 +15,7 @@
     "soname": "libcicfw-lvgl8.so.1",
     "contract": "cfw-lvgl8-1:12c1f084590d0b208f48801f9ced98567598507473821fcda4e1e4666bbc5582",
     "provider": "CFW public SDK",
-    "headers_sha256": "07d95890f3d4a3b41ce2cd47d8cdba2bf3ea6b2284c93ee592f3901bc5f35073",
+    "headers_sha256": "739600e1d7d51c753bfa1842d3515e063fdf21cc58a39c3927f5086bb9efebc2",
     "sh4_sha256": "12a8d651b09731721e308f77671f66250061b512078340fbe0098334ab8f9602"
   }
 }

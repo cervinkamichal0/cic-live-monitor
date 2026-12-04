@@ -142,16 +142,16 @@ def package(binaries,sdk,sdk_info):
                         (ROOT/'dependencies.lock.json','dependencies.lock.json'),(ROOT/'README.md','README.md'),
                         (ROOT/'profiles/n57-d73-ident.profile','n57-d73-ident.profile')]:
         shutil.copyfile(source,target/name)
-    receipt={'app':'N57 Monitor','version':'0.2.0','state':'BUILD_ONLY_NOT_VEHICLE_VALIDATED',
+    receipt={'app':'N57 Monitor','version':'0.2.1','state':'BUILD_ONLY_NOT_VEHICLE_VALIDATED',
              'cfw':sdk_info,'dependencies':LOCK,'files':{p.name:{'bytes':p.stat().st_size,'sha256':sha(p)} for p in sorted(target.iterdir())}}
     (ROOT/'out/receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
-    with zipfile.ZipFile(ROOT/'out/n57-monitor-0.2.0-cfw.zip','w',zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(ROOT/'out/n57-monitor-0.2.1-cfw.zip','w',zipfile.ZIP_DEFLATED) as z:
         for p in sorted(target.iterdir()):
             info=zipfile.ZipInfo('plugins/n57-monitor/'+p.name,(1980,1,1,0,0,0));info.create_system=3
             info.external_attr=(0o100755 if p.name in binaries else 0o100644)<<16
             z.writestr(info,p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
         z.write(ROOT/'out/receipt.json','receipt.json')
-    print('Package:',ROOT/'out/n57-monitor-0.2.0-cfw.zip')
+    print('Package:',ROOT/'out/n57-monitor-0.2.1-cfw.zip')
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--host-test',action='store_true')

@@ -127,6 +127,7 @@
 - Revisión independiente: SDK de plataformas antiguas invalidado por huella,
   inventario exacto y cabeceras fijadas, exit78 propagado y rescate sin LVGL.
 - CFW fijado a c3c3f55; paquete N57 0.2.0 y SDK extraído sin Git verificados.
+- 0.2.1: CFW fijado a 0f0853e (SDK con ui.h, ABI 3/1/1 y LVGL sin cambios); binarios idénticos a 0.2.0. Sin validar en coche.
 - Binario renderer reducido de 610344 a 35760 bytes (el motor lo aporta CFW).
 - La suite host completa bajo Linux conserva fallos previos de macros POSIX con
   C99 estricto; se ejecutó por separado la suite POSIX prevista para Linux.
