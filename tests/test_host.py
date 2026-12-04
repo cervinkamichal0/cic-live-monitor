@@ -6,6 +6,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class CoreTests(unittest.TestCase):
+    def test_control(self):
+        exe=ROOT/'out/host/test_control.exe';exe.parent.mkdir(parents=True,exist_ok=True)
+        subprocess.run(['gcc','-std=c89','-pedantic','-Wall','-Wextra','-Werror','-Iinclude',
+                        'tests/test_control.c','src/control.c','-o',str(exe)],cwd=ROOT,check=True)
+        subprocess.run([str(exe)],cwd=ROOT,check=True)
+
     def test_module(self):
         sdk=Path(os.environ.get('CFW_SDK_DIR',ROOT.parent/'cic-plugin-framework'))
         exe=ROOT/'out/host/test_module.exe'

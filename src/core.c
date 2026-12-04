@@ -179,6 +179,18 @@ int n57_wire_read(N57Model *m,const char *wire,size_t bytes)
  char b[N57_WIRE_MAX];unsigned id,source;unsigned long stamp;double value;int n=0;
  if(!bytes || bytes>=sizeof b || memchr(wire,0,bytes)) return -1;
  memcpy(b,wire,bytes);b[bytes]=0;
+ if(!strncmp(b,"N57/1 P ",8)){
+  double rpm,torque;
+  if(sscanf(b,"N57/1 P %lf %lf %lu %u %n",&rpm,&torque,&stamp,&source,&n)!=4 ||
+     !n || b[n] || stamp>0xffffffffUL || source<N57_DIAG || source>N57_DEMO ||
+     (m->demo && source!=N57_DEMO) || (!m->demo && source==N57_DEMO) ||
+     rpm!=rpm || rpm<n57_definition[N57_RPM].min || rpm>n57_definition[N57_RPM].max ||
+     torque!=torque || torque<n57_definition[N57_TORQUE].min || torque>n57_definition[N57_TORQUE].max)return -1;
+  /* Validate both before updating either: a renderer frame never sees half a job. */
+  n57_sample(m,N57_RPM,rpm,(uint32_t)stamp,source);
+  n57_sample(m,N57_TORQUE,torque,(uint32_t)stamp,source);
+  return 0;
+ }
  if(sscanf(b,"N57/1 X %u %n",&id,&n)==1 && n && !b[n] && id<N57_BOOST){
   m->sample[id].quality=N57_MISSING;return 0;
  }

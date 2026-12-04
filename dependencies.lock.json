@@ -1,9 +1,14 @@
 {
   "cfw": {
-    "revision": "pending-framework-sdk-commit",
+    "revision": "a5725cb00c9d48fe85b8d7e540cb5de45d509fe7",
     "framework_abi": 3,
     "module_abi": 1,
     "gfx_abi": 1
+  },
+  "ediabaslib_reference": {
+    "revision": "568ce0e1ef0393293ed9202db46f20e083b45b48",
+    "scope": "host-only; not linked or packaged for SH4",
+    "license": "GPLv3"
   },
   "lvgl": {
     "version": "8.3.11",

@@ -35,6 +35,7 @@ static void card(N57Ui *u,unsigned id,int x,int y,int w,int h)
  label(p,n57_definition[id].name,14,9,w-28,&lv_font_montserrat_14,MUTED);
  u->values[id]=label(p,"--",14,h<90?29:38,w-28,
                       h<90?&lv_font_montserrat_28:&lv_font_montserrat_40,TEXT);
+ u->value_fonts[id]=h<90?&lv_font_montserrat_28:&lv_font_montserrat_40;
 }
 static void meter(N57Ui *u,unsigned index,unsigned signal,int x,int y,int size,int max)
 {
@@ -53,6 +54,7 @@ static void meter(N57Ui *u,unsigned index,unsigned signal,int x,int y,int size,i
  }
  u->needle[index]=lv_meter_add_needle_line(o,scale,3,lv_color_hex(TEXT),-18);
  u->values[signal]=label(u->screen,"--",x+10,y+size*3/5,size-20,&lv_font_montserrat_48,TEXT);
+ u->value_fonts[signal]=&lv_font_montserrat_48;
  lv_obj_set_style_text_align(u->values[signal],LV_TEXT_ALIGN_CENTER,0);
  {lv_obj_t *l=label(u->screen,signal==N57_RPM?"RPM":"TURBO / BAR",x+10,y+size*3/5+49,size-20,&lv_font_montserrat_14,MUTED);
  lv_obj_set_style_text_align(l,LV_TEXT_ALIGN_CENTER,0);}
@@ -61,6 +63,7 @@ static void build(N57Ui *u,const N57Model *m)
 {
  int w=u->width,h=u->height,top=86,bottom=h-61;unsigned i;
  lv_obj_clean(u->screen);memset(u->values,0,sizeof u->values);memset(u->gauge,0,sizeof u->gauge);
+ memset(u->value_fonts,0,sizeof u->value_fonts);
  memset(u->series,0,sizeof u->series);u->chart=NULL;u->detail=NULL;u->page=m->page;u->detail_id=m->detail;
  label(u->screen,"N57",24,15,100,&lv_font_montserrat_28,TEXT);
  label(u->screen,"E90  /  3.0 DIESEL  /  245 CV",124,24,w-330,&lv_font_montserrat_14,MUTED);
@@ -93,6 +96,12 @@ static void build(N57Ui *u,const N57Model *m)
   static const unsigned colors[]={AMBER,0x6bbaff,0x6ed6b6};
   u->chart=lv_chart_create(u->screen);lv_obj_set_pos(u->chart,26,top+45);lv_obj_set_size(u->chart,w-52,bottom-top-55);
   lv_obj_set_style_bg_color(u->chart,lv_color_hex(PANEL),0);lv_obj_set_style_border_width(u->chart,0,0);
+  /* Explicit styles: this app does not load LVGL's default theme. */
+  lv_obj_set_style_bg_opa(u->chart,LV_OPA_COVER,LV_PART_MAIN);
+  lv_obj_set_style_line_width(u->chart,1,LV_PART_MAIN);
+  lv_obj_set_style_line_opa(u->chart,LV_OPA_COVER,LV_PART_MAIN);
+  lv_obj_set_style_line_width(u->chart,2,LV_PART_ITEMS);
+  lv_obj_set_style_line_opa(u->chart,LV_OPA_COVER,LV_PART_ITEMS);
   lv_obj_set_style_line_color(u->chart,lv_color_hex(LINE),LV_PART_MAIN);
   lv_obj_set_style_size(u->chart,0,LV_PART_INDICATOR);
   lv_chart_set_point_count(u->chart,N57_HISTORY);lv_chart_set_range(u->chart,LV_CHART_AXIS_PRIMARY_Y,0,1000);
@@ -108,7 +117,7 @@ static void build(N57Ui *u,const N57Model *m)
   label(p,m->identity,18,43,w-84,&lv_font_montserrat_20,TEXT);
   label(p,"Pulsar iDrive: leer averias (solo lectura)",18,81,w-84,&lv_font_montserrat_14,MUTED);
   if(!m->dtc_count)label(p,"Sin lectura de averias realizada",18,124,w-84,&lv_font_montserrat_20,MUTED);
-  for(i=0;i<m->dtc_count && i<6;i++)label(p,m->dtc[i],18,116+(int)i*28,w-84,&lv_font_montserrat_20,TEXT);
+  for(i=0;i<m->dtc_count && i<8;i++)label(p,m->dtc[i],18,108+(int)i*25,w-84,&lv_font_montserrat_20,TEXT);
  }else {
   const char *items[7];char limits[3][96];items[0]=m->units_cv?"Potencia: CV":"Potencia: kW";
   items[1]=m->logging?"Registro CSV: activado":"Registro CSV: desactivado";
@@ -130,6 +139,7 @@ static void build(N57Ui *u,const N57Model *m)
   char meta[128];
   label(p,n57_definition[m->selected].name,20,20,w-88,&lv_font_montserrat_28,AMBER);
   u->values[m->selected]=label(p,"--",20,78,w-88,&lv_font_montserrat_48,TEXT);
+  u->value_fonts[m->selected]=&lv_font_montserrat_48;
   if(m->peak_valid[m->selected])snprintf(meta,sizeof meta,"Maximo de sesion: %.2f %s",m->peaks[m->selected]*
    (m->selected==N57_POWER && m->units_cv?1.3596216173:1.0),n57_display_unit(m,m->selected));
   else strcpy(meta,"Sin maximo registrado");
@@ -153,6 +163,8 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
  unsigned i;char b[128];
  /* Settings, diagnosis and detail contain selection/identity text: rebuild on update. */
  if(u->page!=m->page || u->detail_id!=m->detail || m->page>=N57_DIAG_PAGE || m->detail)build(u,m);
+ /* Resolve newly built geometry before fitting text or updating chart points. */
+ lv_obj_update_layout(u->screen);
  lv_label_set_text(u->status,m->status);
  {
   unsigned alert=n57_alert(m,now);
@@ -169,8 +181,20 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
    lv_obj_set_style_text_color(u->values[i],lv_color_hex(i==N57_POWER?AMBER:TEXT),0);
   }else {strcpy(b,"--");lv_obj_set_style_text_color(u->values[i],lv_color_hex(MUTED),0);}
   lv_label_set_text(u->values[i],b);
+  {
+   const lv_font_t *font=u->value_fonts[i];lv_point_t size;unsigned f;
+   static const lv_font_t *const smaller[]={&lv_font_montserrat_40,&lv_font_montserrat_28,&lv_font_montserrat_20,&lv_font_montserrat_14};
+   for(f=0;;f++){
+    lv_txt_get_size(&size,b,font,0,0,LV_COORD_MAX,LV_TEXT_FLAG_NONE);
+    if(size.x<=lv_obj_get_width(u->values[i]) || f==4)break;
+    if(smaller[f]->line_height<font->line_height)font=smaller[f];
+   }
+   lv_obj_set_style_text_font(u->values[i],font,0);
+  }
  }
  if(u->gauge[0]){
+  u->needle[0]->opa=n57_valid(m,N57_RPM,now)?LV_OPA_COVER:LV_OPA_TRANSP;
+  u->needle[1]->opa=n57_valid(m,N57_BOOST,now)?LV_OPA_COVER:LV_OPA_TRANSP;
   lv_meter_set_indicator_value(u->gauge[0],u->needle[0],n57_valid(m,N57_RPM,now)?(int)m->sample[N57_RPM].value:0);
   lv_meter_set_indicator_value(u->gauge[1],u->needle[1],n57_valid(m,N57_BOOST,now)?(int)(m->sample[N57_BOOST].value*100):0);
  }

@@ -1,6 +1,7 @@
 #include "n57/ui.h"
 #include "n57/ipc.h"
 #include "n57/storage.h"
+#include "n57/control.h"
 #include "cicfw/gfx.h"
 #include <dlfcn.h>
 #include <signal.h>
@@ -39,14 +40,18 @@ int main(int argc,char **argv)
  void *library=NULL;Frame frame;N57Model model;N57Ui ui;const CicFwGfxV1 *api;
  lv_disp_draw_buf_t buffer;lv_disp_drv_t driver;lv_disp_t *display=NULL;lv_color_t *draw=NULL;
  char ui_path[96],ctl[96],super[96],settings[448],packet[N57_WIRE_MAX];
- uint32_t last,now,paint,alive;int width=0,height=0,fd=-1,result=1,ui_ready=0;
+ uint32_t last,now,paint,alive,dtc_generation=0;N57Pending pending;
+ unsigned long parent;char *end;int width=0,height=0,fd=-1,result=1,ui_ready=0;
  memset(&frame,0,sizeof frame);
  if(argc==3 && !strcmp(argv[1],"--restore")){
   api=provider(argv[2],&library);result=api?api->restore():-1;
   if(library)dlclose(library);return result?1:0;
  }
- if(argc!=5 || strlen(argv[1])>60 || strlen(argv[2])>380 ||
+ if(argc!=6 || strlen(argv[1])>60 || strlen(argv[2])>380 ||
    (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify")))return 64;
+ parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;
+ if((unsigned long)getppid()!=parent)return 1;
+ memset(&pending,0,sizeof pending);
  signal(SIGTERM,stop);signal(SIGINT,stop);signal(SIGHUP,stop);signal(SIGPIPE,SIG_IGN);
  snprintf(ui_path,sizeof ui_path,"%s/ui",argv[1]);snprintf(ctl,sizeof ctl,"%s/ctl",argv[1]);
  snprintf(super,sizeof super,"%s/super",argv[1]);snprintf(settings,sizeof settings,"%s/settings.ini",argv[2]);
@@ -66,7 +71,7 @@ int main(int argc,char **argv)
  n57_init(&model,!strcmp(argv[4],"--demo"));n57_settings_load(settings,&model);
  if(!strcmp(argv[4],"--identify"))model.page=N57_DIAG_PAGE;
  last=paint=alive=n57_now();n57_ipc_send(fd,super,"N57/1 READY");result=0;
- while(!stopped && !frame.error){
+ while(!stopped && !frame.error && (unsigned long)getppid()==parent){
   int n;now=n57_now();
   while((n=n57_ipc_recv(fd,packet,sizeof packet))>0){
    unsigned key,steps,pressed;int used=0;
@@ -74,22 +79,35 @@ int main(int argc,char **argv)
    else if(sscanf(packet,"N57/1 K %u %u %u %n",&key,&steps,&pressed,&used)==3 && used && !packet[used]){
     int command=n57_key(&model,key,steps,pressed);
     if(command==N57_CMD_EXIT){n57_ipc_send(fd,super,"N57/1 EXIT");stopped=1;}
-    else if(command==N57_CMD_DTC)n57_ipc_send(fd,ctl,"N57/1 DTC");
-    else if(command==N57_CMD_LOG)n57_ipc_send(fd,ctl,model.logging?"N57/1 LOG 0":"N57/1 LOG 1");
-    else if(command==N57_CMD_EXPORT)n57_ipc_send(fd,ctl,"N57/1 EXPORT");
+    else if(command==N57_CMD_DTC || command==N57_CMD_LOG || command==N57_CMD_EXPORT){
+     unsigned op=command==N57_CMD_DTC?N57_OP_DTC:(command==N57_CMD_LOG?N57_OP_LOG:N57_OP_EXPORT);
+     if(n57_command_begin(&pending,op,!model.logging))strcpy(model.status,"Operacion anterior pendiente de confirmar");
+    }
     snprintf(packet,sizeof packet,"N57/1 PAGE %u",model.page);n57_ipc_send(fd,ctl,packet);
     if(n57_settings_save(settings,&model))strcpy(model.status,"No se pudieron guardar ajustes");
-   }else if(!strncmp(packet,"N57/1 T ",8))snprintf(model.status,sizeof model.status,"%.95s",packet+8);
+   }else if(!strncmp(packet,"N57/1 A ",8))n57_command_ack(&pending,packet);
+   else if(!strncmp(packet,"N57/1 T ",8))snprintf(model.status,sizeof model.status,"%.95s",packet+8);
    else if(!strncmp(packet,"N57/1 I ",8))snprintf(model.identity,sizeof model.identity,"%.95s",packet+8);
    else if(!strncmp(packet,"N57/1 D ",8)){
-    if(!strcmp(packet+8,"CLEAR"))model.dtc_count=0;
-    else if(model.dtc_count<8){snprintf(model.dtc[model.dtc_count],64,"%.63s",packet+8);++model.dtc_count;}
+    unsigned long gen;unsigned at,total;int used=0;
+    if(sscanf(packet,"N57/1 D %lu %u %u %n",&gen,&at,&total,&used)==3 && used && gen<=0xffffffffUL &&
+       gen>=dtc_generation && at<8 && total<=8){
+     if(gen!=dtc_generation){memset(model.dtc,0,sizeof model.dtc);dtc_generation=(uint32_t)gen;}
+     model.dtc_count=total;
+     if(at<total)snprintf(model.dtc[at],64,"%.63s",packet+used);
+    }
    }else if(sscanf(packet,"N57/1 LOGSTATE %u %u",&key,&steps)==2){model.logging=key!=0;model.log_error=steps!=0;}
   }
   n57_tick(&model,now);lv_tick_inc((uint32_t)(now-last));last=now;
+  if(pending.id && (uint32_t)(now-pending.sent)>=250u){
+   if(!n57_ipc_send(fd,ctl,pending.packet))pending.sent=now;
+  }
   if((uint32_t)(now-paint)>=100u){n57_ui_update(&ui,&model,now);paint=now;}
   lv_timer_handler();
-  if((uint32_t)(now-alive)>=300u){n57_ipc_send(fd,super,"N57/1 ALIVE");alive=now;}
+  if((uint32_t)(now-alive)>=300u){
+   n57_ipc_send(fd,super,"N57/1 ALIVE");
+   snprintf(packet,sizeof packet,"N57/1 PAGE %u",model.page);n57_ipc_send(fd,ctl,packet);alive=now;
+  }
   n57_sleep(20);
  }
  if(frame.error)result=1;

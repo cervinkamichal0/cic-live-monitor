@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputPath>../../out/reference/bin/</OutputPath>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="EdiabasLib">
+      <HintPath>../../out/deps/ediabaslib/EdiabasLib/EdiabasLib/bin/Debug/net8.0-windows10.0.26100.0/EdiabasLib.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

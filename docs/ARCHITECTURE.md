@@ -5,7 +5,8 @@
 CFW carga `n57_monitor.so` mediante `cicfw_module_query` (módulo ABI 1).
 El descriptor requiere framework ABI3 en `plugin.ini`. El adaptador comprueba
 `struct_size`, capacidades de teclas/visibilidad, ruta gráfica y retorno
-asíncrono al HMI antes de arrancar una vista.
+asíncrono al HMI y `data_dir` persistente antes de arrancar una vista. Copia las
+rutas al iniciar: el worker no conserva accesos al host prestado después de shutdown.
 
 Solo CFW conoce el HMI BMW y GF/layermanager. El renderizador hace `dlopen` de la
 ruta pública prestada por el host, consulta `CicFwGfxV1` y presenta frames BGRA8888.
@@ -14,14 +15,34 @@ Nunca carga esa biblioteca dentro de HmiMain. No existe enlace con AA.
 Un worker del módulo inicia y supervisa renderer y collector. Los callbacks HMI
 solo cambian estado y encolan entrada, con una cola de 32 elementos. BACK puede
 salir aunque la cola esté llena. La navegación del módulo y renderer usa el mismo
-núcleo; no depende de que una respuesta IPC llegue para volver al HMI.
+núcleo; no depende de que una respuesta IPC llegue para volver al HMI. Solo aplica
+a la réplica las teclas aceptadas. Las retiradas de foco incrementan una generación,
+incluso si se recupera foco antes del siguiente sondeo.
 
 Pérdida de foco detiene ambos procesos. La finalización normal cierra el proveedor.
 Tras caída del renderer, el supervisor solicita `restore` al proveedor en otro
 proceso y pide retorno por el callback thread-safe del SDK. No libera capas ajenas.
 No se hace `dlclose` del módulo dentro de HmiMain.
+Ambos hijos reciben el PID esperado de HmiMain y salen cuando cambia su padre.
+Shutdown revoca bajo mutex el callback asíncrono antes de devolver el préstamo;
+el worker puede terminar el cierre de procesos sin volver a llamar al host.
 
 ## IPC local
+
+El collector posee una única sesión HSFZ; el hilo HMI nunca ejecuta diagnosis.
+Los trabajos del perfil serializan preparación y lectura. Un resultado compartido
+se decodifica de forma atómica y publica señales con la misma marca temporal.
+Al perder conexión o rechazar un trabajo se invalidan todas las señales, se
+cierra sesión y se vuelve a identificar antes de consultar trabajos otra vez.
+Las definiciones F303 se reconstruyen en cada trabajo, sin caché entre ellos.
+El catálogo agrupa RPM/par actual en la misma respuesta; el renderer deriva la
+potencia con el mismo timestamp y fuente. Regeneración usa extracción de un bit
+de la respuesta de su trabajo; no interpreta cualquier modo no cero como activa.
+El mensaje `N57/1 P <rpm> <par> <timestamp> <fuente>` mantiene esa pareja atómica
+también en IPC. Se validan ambos valores antes de modificar el modelo; el
+publicador no envía un segundo valor individual de par para esa adquisición.
+EdiabasLib/BESTDIS son herramientas host de contraste; no forman parte del ABI
+CFW, del ejecutable SH4 ni de la instalación pública.
 
 Cada sesión crea `/tmp/n57-<pid>-<serial>/` con permisos 0700:
 
@@ -35,18 +56,24 @@ La versión es `N57/1`; muestras:
 
 ```text
 N57/1 S <signal_id> <value_base_units> <monotonic_ms_u32> <source>
+N57/1 X <signal_id>
 N57/1 K <key> <steps> <pressed>
 N57/1 T <status>
 N57/1 I <identification_hex>
 N57/1 PAGE <page>
-N57/1 DTC
-N57/1 LOG <0|1>
-N57/1 EXPORT
+N57/1 C <id> DTC
+N57/1 C <id> LOG <0|1>
+N57/1 C <id> EXPORT
+N57/1 A <id>
+N57/1 D <generation> <index> <count> <description>
 ```
 
 El reloj de todos los procesos es CLOCK_MONOTONIC, con resta u32 para soportar
 wrap. Muestras con fuente DEMO se rechazan en real y viceversa. Se rechazan
 NaN, infinito, rangos imposibles, longitudes excesivas, NUL incrustado y campos sobrantes.
+Snapshots con cursor persistente ante EAGAIN reparan valores/metadatos/resultados.
+Los comandos se reintentan hasta ACK y se deduplican por id para no repetir
+efectos como exportar. La página visible se reanuncia periódicamente.
 
 ## Consulta y disponibilidad
 

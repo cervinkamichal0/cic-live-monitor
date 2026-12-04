@@ -12,9 +12,9 @@ Desarrollo local. No instalada ni probada en vehículo.
 |---|---|
 | Modelo, cálculos, caducidad, iDrive, favoritos, avisos personales | Implementados; tests host |
 | LVGL 8.3.11: seis pantallas | Render real host a 1280×480 y 800×480 |
-| Módulo native CFW + renderer + recolector | Implementados; integración QNX pendiente |
-| Transporte HSFZ local de solo lectura | Tests de servidor simulado; ruta a DDE pendiente |
-| Perfil N57 real, unidades y cadencias | **Pendiente de identificar/validar en el E90** |
+| Módulo native CFW + renderer + recolector | Build SH4 y regresiones POSIX; ejecución QNX pendiente |
+| Transporte HSFZ local para medición | Sesión persistente, alive/NACK/pending y trabajos dinámicos; servidor simulado y procesos Linux |
+| Perfil N57, unidades y cadencias | 26 señales contrastadas con EdiabasLib en host; **identidad/ruta/validación E90 pendientes** |
 | Registro CSV, rotación, exportación y ajustes | Implementados; tests host |
 | Build SH4 y paquete | Ver `out/receipt.json` y `docs/PROGRESS.md` |
 | Foco, PDC, rendimiento y estabilidad de coche | **Pendientes** |
@@ -24,11 +24,23 @@ La referencia de identificación `22 F1 50`, destino `12`, procede del trabajo
 la centralita instalada ni del enrutamiento del servidor CIC. El tester F4 sigue
 el prototipo HSFZ existente y debe contrastarse en vehículo.
 
-**No se entrega un perfil de telemetría inventado.** `dde.profile` no viene en el
-paquete: sin él no se consultan señales. El candidato incluido solo permite la
-prueba explícita de identificación. Varios trabajos STATUS del PRG local usan
-definiciones dinámicas `2C ...` antes de `22 F3 03`; esa secuencia no se ejecuta
-en esta versión, que admite lecturas directas `22` y averías `19 02`.
+La compatibilidad depende del perfil de software CIC, no solo del año del coche.
+El SDK CFW actual no ofrece teclas/foco normalizados en perfiles C13 sin
+`addHandlerWithMap`; ahí la app informa de la capacidad ausente y no abre el overlay.
+
+`dde.profile` es privado y no viene en el paquete: sin perfil verificado no se
+consultan señales. El candidato público solo permite identificación explícita.
+El recolector admite trabajos completos `2C 03 F303` → `2C 01 F303 ...` → `22 F303`
+y lecturas directas obtenidas de `STATUS_LESEN`. EdiabasLib confirmó ambas formas;
+no se convierte F303 en un DID fijo. La lectura de averías usa la máscara del
+perfil, contrastada con `FS_LESEN`, en lugar de fijar FF.
+
+La herramienta host genera un candidato privado para D73N57A0 con `verified 0`.
+No habilita el modo real ni inventa identidad. Par motor actual (`ActMod_trq`) y
+RPM se leen en un mismo bloque para calcular potencia con muestras sincronizadas.
+Regeneración activa: bit 0x02 de `CoEOM_stOpModeAct`, contrastado con el trabajo
+`STATUS_REGENERATION_CSF`. Las correcciones elegidas usan
+mg/ciclo y orden físico de cilindros, no la etiqueta `us` del trabajo específico.
 
 ## Pantallas
 
@@ -83,7 +95,8 @@ Actualizar una biblioteca native ya cargada exige reiniciar CFW/HmiMain según
 el procedimiento del framework; no se descarga código vivo.
 
 Menú de la app: instrumentos reales, demostración e identificación de DDE.
-Los procesos auxiliares solo se lanzan desde el módulo CFW.
+Los procesos auxiliares solo se lanzan desde el módulo CFW y comprueban la
+identidad de su proceso padre. Si desaparece HmiMain, salen sin continuar la sesión.
 
 ## Manejo
 
@@ -107,11 +120,14 @@ banco. Turbo relativo: `(admisión absoluta − atmosférica) / 1000`, en bar.
 Caducidades: rápidas 2 s, temperaturas/atmosférica 5 s, DPF 15 s. Un valor
 ausente o caducado se muestra `--`; no se usa un cero como lectura sustitutiva.
 
+Datos persistentes en el `data_dir` de CFW, normalmente
+`/mnt/hbdebug/cicfw/data/n57-monitor`, separado de los binarios versionados.
+Ahí viven `dde.profile`, `settings.ini` y `logs/`, conservados al actualizar.
 CSV opcional en `logs/`, máximo 10 MB por archivo y 100 MB totales; rota
 únicamente nombres `session-XXXXXXXX.csv`. Exportación manual a
 `N57_EXPORT/export-XXXXXXXX/` del USB, sin sobrescribir exportaciones previas.
 El CSV usa unidades físicas base (potencia en kW), fuente y calidad; no depende
-de la unidad elegida para mostrar. Los ajustes se guardan en `settings.ini`.
+de la unidad elegida para mostrar. La app no borra datos privados al desinstalarse.
 
 ## Documentación
 
@@ -122,3 +138,18 @@ de la unidad elegida para mostrar. Los ajustes se guardan en `settings.ini`.
 
 LVGL se distribuye bajo MIT con su licencia incluida. No se distribuyen PRG,
 firmware, bibliotecas BMW, stubs de enlace, credenciales ni claves.
+
+## Referencia diagnóstica host
+
+Windows con .NET 8 SDK; EdiabasLib y BESTDIS solo se descargan/compilan en `out/`.
+No se ejecutan en el CIC ni se incluyen en el paquete. La interfaz de ensayo no
+abre sockets ni adaptadores. Preparación explícita, con acceso a red:
+
+```powershell
+python tools/prepare_reference.py
+python -m unittest discover -s tests -p test_jobs.py -v
+python tools/diag_catalog.py --prg C:/ruta/privada/d73n57a0.prg
+```
+
+El catálogo, comparación nativa y desensamblado quedan en `private/diagnosis/`.
+Ver [perfiles y validación](docs/DATA_AND_VALIDATION.md) antes de usarlo en coche.

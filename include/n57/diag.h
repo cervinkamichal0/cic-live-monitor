@@ -3,17 +3,37 @@
 #include "core.h"
 #define N57_DIAG_BYTES 512
 #define N57_PROFILE_READS 26
+#define N57_JOB_STEPS 2
+#define N57_REQUEST_BYTES 128
+typedef struct {
+ unsigned char request[N57_REQUEST_BYTES],prefix[16];
+ unsigned size,prefix_size;
+} N57Step;
+typedef struct {
+ char name[64];
+ N57Step read,steps[N57_JOB_STEPS];
+ unsigned step_count;
+} N57Job;
+typedef struct {
+ uintptr_t socket;
+ unsigned opened,target,tester;
+ unsigned response_ms,pending_ms,total_ms;
+} N57Session;
 typedef struct { unsigned char bytes[N57_DIAG_BYTES]; unsigned size, ack, nrc; } N57Response;
 typedef struct {
- unsigned signal, size, offset, width, little, is_signed;
+ unsigned signal, size, offset, width, little, is_signed,job;
  unsigned char request[16], prefix[16]; unsigned prefix_size;
  double scale, add;
+ uint32_t bit_mask; /* 0: numeric; single bit: boolean extraction before scale */
 } N57Read;
 typedef struct {
- unsigned target,tester,verified,count,match_size;
+ unsigned target,tester,verified,count,match_size,version,job_count;
  unsigned char match[64];
  char name[64], evidence[96];
  N57Read reads[N57_PROFILE_READS];
+ N57Job jobs[N57_PROFILE_READS];
+ N57Step dtc;
+ char provenance[65],reference[41];
 } N57Profile;
 /* Result: 0 positive, 1 negative, 2 timeout/EOF (possibly ACK-only), -1 malformed/I/O. */
 int n57_query(unsigned port,unsigned target,unsigned tester,const unsigned char *req,
@@ -21,4 +41,16 @@ int n57_query(unsigned port,unsigned target,unsigned tester,const unsigned char 
 int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap);
 int n57_decode(const N57Read *r,const unsigned char *bytes,unsigned size,double *value);
 int n57_hex(const char *s,unsigned char *out,unsigned cap);
+/* Session is owned by one collector thread. Init once, close on every exit.
+ * 4 = gateway NACK. Negative/I/O, timeout and NACK invalidate the connection. */
+void n57_session_init(N57Session *s);
+int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester);
+void n57_session_close(N57Session *s);
+int n57_session_query(N57Session *s,const unsigned char *req,unsigned size,
+                      const unsigned char *prefix,unsigned prefix_size,N57Response *out);
+int n57_request_allowed(const unsigned char *req,unsigned size,const unsigned char *pre,unsigned pn);
+/* values indexed by profile read, only entries belonging to job are written.
+ * Always prepares the job: F303 is shared by other jobs, never cached globally. */
+int n57_job_read(N57Session *s,const N57Profile *p,unsigned job,
+                 double values[N57_PROFILE_READS],N57Response *response);
 #endif

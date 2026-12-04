@@ -6,6 +6,7 @@ typedef struct {
  lv_obj_t *screen,*status,*values[N57_SIGNALS],*gauge[2],*chart,*detail;
  lv_meter_indicator_t *needle[2];
  lv_chart_series_t *series[3];
+ const lv_font_t *value_fonts[N57_SIGNALS];
  unsigned page,detail_id;int width,height;
 } N57Ui;
 int n57_ui_init(N57Ui *ui,int width,int height);

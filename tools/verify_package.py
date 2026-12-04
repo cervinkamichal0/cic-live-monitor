@@ -31,7 +31,7 @@ def verify_package(path):
         if 'min_framework=3' not in plugin or 'type=native' not in plugin:raise ValueError('Missing mandatory CFW dependency')
         if receipt['dependencies']!=json.loads(z.read(PREFIX+'dependencies.lock.json')):
             raise ValueError('Dependency lock mismatch')
-        if not receipt['cfw']['revision'] or receipt['cfw']['dirty_headers']:
+        if not receipt['cfw']['revision'] or receipt['cfw']['dirty_headers'] or receipt['cfw']['revision']!=receipt['dependencies']['cfw']['revision']:
             raise ValueError('Unpinned/dirty SDK')
     return receipt
 

@@ -26,6 +26,12 @@ int main(void) {
  n57_init(&m,0); n57_sample(&m,N57_RPM,1000,0xfffffff0u,N57_DIAG);
  assert(n57_valid(&m,N57_RPM,50));
  n57_init(&other,0);
+ assert(n57_wire_read(&other,"N57/1 P 3000 500 1000 1",strlen("N57/1 P 3000 500 1000 1"))==0);
+ assert(other.sample[N57_RPM].stamp==1000 && other.sample[N57_TORQUE].stamp==1000);
+ n57_derive(&other,1000);assert(fabs(other.sample[N57_POWER].value-157.0796327)<0.001);
+ assert(n57_wire_read(&other,"N57/1 P 4000 1001 1100 1",strlen("N57/1 P 4000 1001 1100 1"))<0);
+ assert(other.sample[N57_RPM].value==3000 && other.sample[N57_TORQUE].value==500);
+ n57_init(&other,0);
  assert(n57_wire_sample(wire,sizeof wire,N57_RPM,&m.sample[N57_RPM])>0);
  assert(n57_wire_read(&other,wire,strlen(wire))==0);
  assert(other.sample[N57_RPM].value==1000);

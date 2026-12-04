@@ -72,7 +72,12 @@ class Compiler:
     def run(self,args):
         for attempt in range(10):
             try:
-                result=subprocess.run([str(x) for x in args],cwd=ROOT,env=self.env,capture_output=True,text=True)
+                result=subprocess.run([str(x) for x in args],cwd=ROOT,env=self.env,capture_output=True,text=True,timeout=45)
+            except subprocess.TimeoutExpired as error:
+                self.logs.append('Toolchain process timed out after 45 seconds: '+str(args[0])+'\n')
+                if self.sh4 and attempt<2:continue
+                (self.out/'compile.log').write_text(''.join(self.logs),encoding='utf-8')
+                raise RuntimeError('Toolchain process timed out: '+str(args[0])) from error
             except OSError as error:
                 if self.sh4 and getattr(error,'winerror',None)==623 and attempt<9:
                     time.sleep(.3);continue
@@ -166,9 +171,10 @@ def main():
         ipc=c.compile(ROOT/'src/ipc.c',common)
         profile=c.compile(ROOT/'src/profile.c',common);transport=c.compile(ROOT/'src/transport.c',common)
         storage=c.compile(ROOT/'src/storage.c',common)
-        runtime=c.compile(ROOT/'src/renderer.c',[*flags,'-I'+str(sdk/'include')])
-        binaries={'n57-render':c.link('n57-render',[*objs,core,ipc,storage,runtime],['-lm','-lsocket']),
-                  'n57-collect':c.link('n57-collect',[core,ipc,storage,profile,transport,c.compile(ROOT/'src/collector.c',common)],['-lm','-lsocket']),
+        control=c.compile(ROOT/'src/control.c',common)
+        runtime=c.compile(ROOT/'src/renderer.c',[*flags,*common])
+        binaries={'n57-render':c.link('n57-render',[*objs,core,control,ipc,storage,runtime],['-lm','-lsocket']),
+                  'n57-collect':c.link('n57-collect',[core,control,ipc,storage,profile,transport,c.compile(ROOT/'src/collector.c',common)],['-lm','-lsocket']),
                   'n57-probe':c.link('n57-probe',[core,profile,transport,c.compile(ROOT/'tools/probe.c',common)],['-lm','-lsocket'])}
         module=c.compile(ROOT/'src/module.c',[*common,'-fPIC'])
         binaries['n57_monitor.so']=c.link('n57_monitor.so',[module,ipc,core],['-shared','-Wl,-z,defs','-lsocket','-lm'])
