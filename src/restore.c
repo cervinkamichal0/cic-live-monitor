@@ -11,7 +11,7 @@ int main(int argc,char **argv)
  if(!library){fprintf(stderr,"CFW graphics recovery unavailable\n");return 1;}
  query=(CicFwGfxQueryFn)dlsym(library,CICFW_GFX_QUERY_SYMBOL);
  api=query?query():NULL;
- if(api && api->abi_major==CICFW_GFX_ABI_MAJOR && api->struct_size>=sizeof *api && api->restore)
+ if(api && api->abi_major==CICFW_GFX_ABI_MAJOR && api->struct_size>=CICFW_GFX_BASE_SIZE && api->restore)
   result=api->restore()?1:0;
  dlclose(library);return result;
 }

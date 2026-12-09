@@ -1,5 +1,13 @@
 # Diagnosis N57 — ejecución 2026-12-04
 
+> Actualización 2026-12-08: HSFZ local 6801 no tiene ruta de petición a CAN.
+> La consulta directa no alcanza DDE. Desde 0.2.3 el collector usa Tester
+> Assistant F0 con envoltorio UDS; los checks siguientes de HSFZ directo son
+> históricos. La entrega TAS real sigue pendiente de prueba en E90.
+> 2026-12-09: el callback del router SH4 de fábrica bloquea su reenvío CAN;
+> esto no excluye toda la pasarela. El cliente TeleServices del Combox usa MOST
+> 6/F2 para ECU ausentes del registro. Ver TRANSPORT_IMPLEMENTATION.md.
+
 Plan: completar adquisición nativa contrastando trabajos PRG con EdiabasLib.
 
 - Base: 21 tests Windows, 16 PASS y 5 POSIX omitidos.

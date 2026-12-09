@@ -13,7 +13,8 @@ Desarrollo local. No instalada ni probada en vehículo.
 | Modelo, cálculos, caducidad, iDrive, favoritos, avisos personales | Implementados; tests host |
 | LVGL 8.3.11 proporcionado por CFW | Seis pantallas; N57 compila solo su interfaz contra el SDK compartido |
 | Módulo native CFW + renderer + recolector | Build SH4 y regresiones POSIX; ejecución QNX pendiente |
-| Transporte HSFZ local para medición | Sesión persistente, alive/NACK/pending y trabajos dinámicos; servidor simulado y procesos Linux |
+| Transporte Tester Assistant | Implementado: HSFZ local hacia TAS F0, consulta DDE encapsulada; pruebas host y de procesos |
+| Entrega real TAS -> DDE | **Pendiente de vehículo**; no hay acceso directo de HSFZ a DDE ni fallback a esa ruta |
 | Perfil N57, unidades y cadencias | 26 señales contrastadas con EdiabasLib en host; **identidad/ruta/validación E90 pendientes** |
 | Registro CSV, rotación, exportación y ajustes | Implementados; tests host |
 | Build SH4 y paquete | Ver `out/receipt.json` y `docs/PROGRESS.md` |
@@ -21,8 +22,19 @@ Desarrollo local. No instalada ni probada en vehículo.
 
 La referencia de identificación `22 F1 50`, destino `12`, procede del trabajo
 `IDENT` del PRG local D73N57A0. Esto es evidencia estática, no confirmación de
-la centralita instalada ni del enrutamiento del servidor CIC. El tester F4 sigue
-el prototipo HSFZ existente y debe contrastarse en vehículo.
+la centralita instalada. Desde 0.2.3, el recolector usa la ruta elegida de
+**Tester Assistant**: el portador HSFZ local envía a F0 un envoltorio
+`31 01 0F 0B + ECU + longitud BE16 + consulta`. La DDE 12 es destino interior.
+Se extrae únicamente una respuesta TAS válida y se aplican las comprobaciones
+de ECU, DID, NRC y plazos a la respuesta interior. El NRC del asistente se
+informa separado del NRC DDE. La allowlist interior no cambia; no se admite
+ejecutar rutinas 31 arbitrarias.
+
+HmiMain contiene un cliente nativo que usa ese protocolo y el proxy F0. Esto
+no prueba todavía que el portador HSFZ alcance ese asistente en el E90 ni que
+la respuesta vuelva al tester F4. **0.2.3 es candidato de ensayo**, sin prueba
+real de adquisición. Los tests sintéticos no sustituyen esa comprobación.
+Ver [investigación del transporte](docs/TRANSPORT_IMPLEMENTATION.md).
 
 La compatibilidad depende del perfil de software CIC, no solo del año del coche.
 El SDK CFW actual no ofrece teclas/foco normalizados en perfiles C13 sin
@@ -80,7 +92,7 @@ antiguo del compilador QNX. Las pruebas de red solo usan un servidor simulado lo
 
 ## Instalación mediante CFW
 
-El build genera `out/n57-monitor-0.2.1-cfw.zip` con:
+El build genera `out/n57-monitor-0.2.3-cfw.zip` con:
 
 ```text
 plugins/n57-monitor/plugin.ini
@@ -134,6 +146,23 @@ El CSV usa unidades físicas base (potencia en kW), fuente y calidad; no depende
 de la unidad elegida para mostrar. La app no borra datos privados al desinstalarse.
 
 ## Documentación
+
+La candidata 0.2.5 mueve el directorio privado de cada sesión IPC a
+`<data_dir>/run-<pid>-<serial>/`. En el CIC, `/tmp` apunta a `/dev/shmem`; los
+registros de 0.2.4 localizan el corte en la creación de la antigua carpeta, antes
+de abrir sockets o lanzar procesos. Ahora se informa del errno de creación y se
+limita la ruta a 80 bytes sin truncarla. Una prueba rechaza esa creación en
+`/tmp` y verifica arranque, comunicación y limpieza usando el directorio de datos.
+La carga de LVGL de 0.2.4 sí pasó en el coche (`exit_code=0`); la nueva ruta IPC,
+la presentación gráfica y TAS siguen pendientes de validación en vehículo.
+
+La candidata 0.2.4 añade trazas de arranque, foco, IPC y lanzamiento de procesos
+al `runtime.log` de CFW cuando ese registro está habilitado. El lanzador opcional
+de registros usa `execv`: conserva el padre HmiMain que comprueban renderer y
+collector. El lanzador anterior creaba un padre intermedio e impedía su ejecución.
+Esto corrige un defecto reproducido en host; no demuestra que la pantalla ni la
+ruta de diagnosis funcionen en el E90. La prueba del 09/12 instaló 0.2.3 pero no
+produjo registros de hijos: falta identificar el bloqueo anterior a su arranque.
 
 - [Plan aprobado](docs/PLAN.md)
 - [Progreso, decisiones y límites](docs/PROGRESS.md)

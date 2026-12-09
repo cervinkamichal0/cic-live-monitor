@@ -22,9 +22,15 @@ typedef struct {
  unsigned active,desired,visible,running,serial,head,count,generation;
  char dir[384],data[384],gfx[384],status[96],queue[32][96];
  void (*leave_async)(void *);void *host_ctx;
+ uint32_t select_ms; /* when a row was chosen (grace for the HMI page switch) */
 } Module;
 static Module g;
 static pthread_mutex_t mutex=PTHREAD_MUTEX_INITIALIZER;
+/* Called with mutex held: shutdown revokes the host before callbacks expire. */
+static void trace_locked(const char *text)
+{
+ if(g.active && g.host && g.host->log)g.host->log(g.host->ctx,text);
+}
 /* SDK callback only schedules work; it must never synchronously take the HMI
    runtime lock. shutdown takes this mutex and revokes the loan before returning. */
 static void failure(const char *message)
@@ -32,6 +38,7 @@ static void failure(const char *message)
  pthread_mutex_lock(&mutex);
  g.desired=0;g.visible=0;g.running=0;
  snprintf(g.status,sizeof g.status,"%.95s",message);
+ trace_locked(message);
  if(g.active && g.leave_async)g.leave_async(g.host_ctx);
  pthread_mutex_unlock(&mutex);
 }
@@ -54,7 +61,7 @@ static void stop_child(int pid)
 static void *worker(void *unused)
 {
  unsigned serial=0,mode=0,epoch=0;int render=0,collect=0,fd=-1,status;
- char base[64]="",super[80]="",ui[80]="",ctl[80]="",exe[448],packet[N57_WIRE_MAX];
+ char base[N57_SESSION_MAX+1]="",super[96]="",ui[96]="",ctl[96]="",exe[448],packet[N57_WIRE_MAX];
  uint32_t heartbeat=0;int ready=0,owned=0;
  (void)unused;
  for(;;){
@@ -83,6 +90,7 @@ static void *worker(void *unused)
   }
   if(!active)break;
   if(!mode && desired){
+   pthread_mutex_lock(&mutex);trace_locked("worker: starting session");pthread_mutex_unlock(&mutex);
 #ifdef __QNXNTO__
    if(access(CICFW_LVGL_LIBRARY,R_OK)){
     failure("Actualizar CFW: falta LVGL compartido");continue;
@@ -95,22 +103,33 @@ static void *worker(void *unused)
    pthread_mutex_unlock(&mutex);
    if(mkdir(data,0700)!=0 && errno!=EEXIST){failure("No se pudo crear el directorio de datos");continue;}
    for(attempt=0;attempt<1000;attempt++){
-    snprintf(base,sizeof base,"/tmp/n57-%ld-%u",(long)getpid(),++serial);
+    /* CIC /tmp is /dev/shmem, not a regular filesystem. Session directories
+       belong on the same filesystem as CFW's writable per-app data. */
+    int size=snprintf(base,sizeof base,"%s/run-%ld-%u",data,(long)getpid(),++serial);
+    if(size<0 || (unsigned)size>=sizeof base){errno=ENAMETOOLONG;break;}
     if(!mkdir(base,0700)){owned=1;break;}
     if(errno!=EEXIST)break;
+   }
+   if(!owned){
+    char reason[96];int e=errno;
+    snprintf(reason,sizeof reason,"Directorio IPC errno=%d: %.50s",e,strerror(e));
+    failure(reason);continue;
    }
    if(owned){
     snprintf(super,sizeof super,"%s/super",base);snprintf(ui,sizeof ui,"%s/ui",base);snprintf(ctl,sizeof ctl,"%s/ctl",base);
     fd=n57_ipc_open(super);
+    if(fd<0){char reason[96];int e=errno;snprintf(reason,sizeof reason,"IPC supervisor errno=%d: %.50s",e,strerror(e));failure(reason);}
    }
    if(fd>=0){
     snprintf(parent,sizeof parent,"%ld",(long)getpid());
     snprintf(exe,sizeof exe,"%s/n57-collect",dir);collect=n57_spawn(exe,base,data,dir,arg,parent,(char*)0);
     snprintf(exe,sizeof exe,"%s/n57-render",dir);render=n57_spawn(exe,base,data,gfx,arg,parent,(char*)0);
+    {char note[96];snprintf(note,sizeof note,"spawn collect=%d render=%d errno=%d",collect,render,errno);
+     pthread_mutex_lock(&mutex);trace_locked(note);pthread_mutex_unlock(&mutex);}
    }
    mode=desired;epoch=generation;heartbeat=n57_now();ready=0;
    pthread_mutex_lock(&mutex);g.running=1;pthread_mutex_unlock(&mutex);
-   if(fd<0 || render<=0 || collect<=0){
+   if(fd>=0 && (render<=0 || collect<=0)){
     failure("No se pudieron iniciar los procesos");
    }
   }
@@ -164,6 +183,7 @@ static int init(const CicFwHostV1 *host,void **self)
  if(available(host)){strcpy(g.data,host->data_dir);g.leave_async=host->request_leave_fullscreen;g.host_ctx=host->ctx;}
 #endif
  strcpy(g.status,available(host)?"Listo / DDE pendiente de verificar":"Requiere capacidades de CFW 3");
+ {char note[96];snprintf(note,sizeof note,"init N57 0.2.6 available=%d caps=%lu host_size=%lu",available(host),(unsigned long)host->capabilities,(unsigned long)host->struct_size);trace_locked(note);}
  n57_init(&g.nav,0);*self=&g;
 #ifndef N57_MODULE_TEST
  if(available(host)){
@@ -191,7 +211,11 @@ static int select_row(void *self,int row)
  (void)self;if(row<0 || row>2)return CICFW_SEL_STAY;
  if(!available(g.host)){g.host->set_message(g.host->ctx,"Actualizar CFW: faltan graficos, teclas o foco");return CICFW_SEL_STAY;}
  pthread_mutex_lock(&mutex);g.desired=row==1?1u:(row==2?3u:2u);g.visible=1;
+ {char note[96];snprintf(note,sizeof note,"select row=%d mode=%u",row,g.desired);trace_locked(note);}
  ++g.generation;g.head=g.count=0;
+#ifndef N57_MODULE_TEST
+ g.select_ms=n57_now();
+#endif
  n57_init(&g.nav,row==1);if(row==2)g.nav.page=N57_DIAG_PAGE;
  pthread_mutex_unlock(&mutex);g.host->enter_fullscreen(g.host->ctx);return CICFW_SEL_STAY;
 }
@@ -199,7 +223,15 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
 {
  int leave=0;(void)self;
  if(kind==CICFW_MOD_EV_VISIBILITY || kind==CICFW_MOD_EV_FOCUS){
-  pthread_mutex_lock(&mutex);g.visible=kind==CICFW_MOD_EV_VISIBILITY?id!=0:0;
+  pthread_mutex_lock(&mutex);
+  {char note[96];snprintf(note,sizeof note,"event kind=%lu id=%lu mode=%u visible=%u",(unsigned long)kind,(unsigned long)id,g.desired,g.visible);trace_locked(note);}
+#ifndef N57_MODULE_TEST
+  /* The HMI switch to the module page may report hidden right after select;
+     ignore that for 1 s so the renderer still starts (car 2026-12-08: black page). */
+  if(kind==CICFW_MOD_EV_VISIBILITY && !id && g.desired && g.visible &&
+     (uint32_t)(n57_now()-g.select_ms)<1000u){trace_locked("visibility hidden ignored during startup");pthread_mutex_unlock(&mutex);return 1;}
+#endif
+  g.visible=kind==CICFW_MOD_EV_VISIBILITY?id!=0:0;
   if(!g.visible){++g.generation;g.head=g.count=0;n57_init(&g.nav,g.desired==1);if(g.desired==3)g.nav.page=N57_DIAG_PAGE;}
   pthread_mutex_unlock(&mutex);return 1;
  }

@@ -1,5 +1,103 @@
 # Ejecución — docs/PLAN.md
 
+
+## Rendimiento y fondo — candidata 0.2.6 + CFW 0.8.3, 2026-12-09
+
+- Coche con 0.2.5 (CFWDIAG/13): sesión y render arrancan (cid 301 1280x480), pero
+  la pantalla sale blanca salvo el texto y va muy lenta. Render de host: fondo #0b1017.
+- Lentitud: cada frame copiaba 1280x480x4 entero varias veces (render, packed de CFW,
+  staging por VFB, blit GF) y Diagnosis/Ajustes/detalle se reconstruían cada 100 ms.
+- 0.2.6: present_rect (CFW >= 0.8.3) con la caja sucia de LVGL; reconstrucción solo si
+  cambia el contenido (hash); texto, color, fuente y agujas solo si cambian; gráfica solo
+  con historial nuevo. Alfa forzado a 0xFF al copiar (hipótesis del blanco, sin confirmar).
+- Validación del tamaño de la tabla gfx contra CICFW_GFX_BASE_SIZE: sigue en CFW 0.8.2.
+- Build SH4 --dev (SDK sin fijar: CFW sin commit). Pendiente prueba en coche.
+
+## Creación del directorio IPC — candidata 0.2.5, 2026-12-09
+
+- CFWDIAG/11 confirma N57 0.2.4 activa, capabilities=3 y available=1.
+  n57-lvgl-check.txt devuelve exit_code=0 en el coche.
+- En demo e identificación se registra worker: starting session y luego
+  Render detenido, sin IPC supervisor errno ni spawn. Según esas ramas, falla
+  mkdir de la sesión /tmp/n57-PID-SERIAL y no se inicia ningún hijo. El código
+  anterior convertía esa ausencia de renderer en un mensaje engañoso; no se
+  capturó el errno exacto. /tmp es enlace a /dev/shmem en ese CIC.
+- La sesión pasa a data_dir/run-PID-SERIAL, en el filesystem de datos de CFW.
+  Se mantienen permisos privados, no se borran sesiones ajenas y se rechazan
+  rutas demasiado largas en vez de truncarlas. Errores de creación se registran.
+- Prueba con mkdir /tmp/n57-PID rechazado falla en 0.2.4 y pasa con la corrección,
+  comprobando lanzamiento del renderer, heartbeat y limpieza al apagar supervisor.
+- Sin cambios a CFW, LVGL, TAS, allowlist, AA o CarPlay. Presentación e identificación
+  todavía requieren la prueba física; una regresión POSIX no sustituye al E90.
+
+## Fallo en coche y candidata de diagnóstico 0.2.4 — 2026-12-09
+
+- USB CFWDIAG/8 confirma CFW 0.8.2, N57 0.2.3 instalada y wrappers presentes.
+  No hay logs de hijos, ni datos persistidos, ni sesión /tmp/n57-* al recoger.
+  runtime.log muestra entrada de pantalla, visibilidad y retorno de foco.
+  Esto no identifica aún la causa del bloqueo anterior al arranque de los hijos.
+- Defecto independiente confirmado: diagwrap usaba spawnv, interponiendo un padre
+  distinto del PID de supervisor esperado por renderer y collector. Prueba POSIX
+  falla con padre incorrecto y pasa con execv, preservando argumentos, stderr,
+  stdout y código de salida. El wrapper deja de registrar el código de salida
+  por sí mismo: es el mismo proceso sustituido por el ejecutable real.
+- El módulo registra init/capacidades, selección, eventos de foco/visibilidad,
+  intento de sesión, errno de IPC y PIDs de procesos en runtime.log habilitado.
+- No se cambia CFW, el SDK fijado, el transporte TAS ni las órdenes permitidas.
+  La 0.2.4 es candidata para localizar el fallo en coche, no una solución validada.
+
+## Tester Assistant implementado — 2026-12-09, candidato0.2.3
+
+- Se retoma la ruta Tester Assistant elegida por el usuario en la sesión previa.
+  Las investigaciones de router/IODevice inferiores son históricas, no la tarea
+  pendiente ni motivo para reabrir la selección de transporte.
+- HmiMain adquiere CPxyDiagnosis(F0), envuelve una consulta dirigida a ECU10 con
+  31010F0B y la envía desde63 haciaF0; su parser exige ECU y longitud BE16.
+  Evidencia privada en `04_analysis/vehicle_diagnosis_20261106/tester_assistant_2026-12-09/`.
+- Collector y probe usan ahora TAS F0 sobre portador HSFZ local. DDE12/testerF4
+  siguen siendo parámetros del perfil/candidato. Sin consulta directa ni fallback.
+- No se amplía la allowlist a rutinas31: solo se encapsula el UDS ya permitido.
+  NRC exterior del asistente separado del NRC DDE; ambos pending conservan techo
+  total, direcciones y longitud exactas. Errores cierran e invalidan la sesión.
+- Prueba nueva observada fallar por enviar lectura desnuda a12 y pasar con TAS.
+  Windows: 51 descubiertas, 43 PASS y 8 POSIX omitidas. Linux local sin red externa:
+  8/8 PASS, incluidos identificación TAS, trabajos, reconexión y DTC autorizado.
+- Las pruebas Linux detectaron un fixture de foco anterior al margen de arranque
+  de1s añadido ayer. Se actualiza el driver para probar margen y pérdida posterior;
+  no se cambia código gráfico ni del supervisor en esta continuación.
+- Revisión independiente del cambio TAS: sin hallazgos accionables. SH4 y paquete
+  0.2.3 construidos contra SDK fijado0f0853e. Recibo distingue TAS y falta de
+  validación de ruta en coche. Sin despliegue físico, commit ni push.
+- Pendiente imprescindible: comprobar entrega HSFZ -> F0 -> DDE y retorno a F4
+  en E90. El simulador y el build no prueban esa frontera ni verifican el perfil.
+
+## Transporte DDE — investigación histórica 2026-12-08
+
+- Confirmado en el router de CicHighEceUsaSecond: HSFZ 6801 no reenvía
+  peticiones a CAN. `src/collector.c::identify` sigue abriendo 6801; los modos
+  de identificación/instrumentos actuales no tienen transporte válido a DDE.
+  Esta conclusión sustituye las menciones anteriores a ruta simplemente pendiente.
+- El handle de `router+0x1a8` se inicializa a cero en 0x08278114 y se copia
+  de `evento+0x2c` en 0x08279178. No es un descriptor disponible para HmiMain.
+  0x08091c40 es un wrapper CHBIODevice: descriptor POSIX o dispositivo virtual
+  registrado. No se ha identificado el productor CAN ni su apertura/endpoint.
+- CPxyDiagnosis sí ofrece envío de bytes: 0x08d0e394, canales de función
+  0x50/0x51 en proxy+0x6c8/+0x760 y recepción asíncrona 0x08d0e484.
+  Faltan vinculación del proxy, entrega local al callback MOST del router,
+  registro del tester y retorno exclusivo de respuestas.
+- Las instancias de fábrica se recuperan del inicializador 0x08bb2f68;
+  ZGW=0x10, CCC_GW=0x62, TESTERASSISTENT=0xf0. Sus valores de configuración
+  no necesitan leer la .bss del coche; sí queda pendiente la disponibilidad
+  real de cada proxy. No hay instancia DDE en esa fábrica.
+- No se ha implementado un backend nativo basado en una apertura o loopback
+  sin demostrar. El punto 3 (nuevo transporte del collector y prueba host)
+  permanece pendiente; no se presenta un simulador como transporte al coche.
+- Evidencia estática local en el handoff:
+  `04_analysis/vehicle_diagnosis_20261106/ROUTER_TESTERMAP_2026-12-04.md`,
+  ampliación del 2026-12-08 y decompilados asociados. Sin llamadas a ECU,
+  cambios de firmware, despliegue, commit ni push. Código de producto sin cambios
+  en esta investigación; se conservan los cambios locales preexistentes.
+
 - 2026-12-03: repositorio nuevo en rama feat/n57-monitor; no existen cambios previos.
 - Ruling: el repositorio nuevo ya proporciona aislamiento; no crear un worktree de CFW.
 - Ruling: no hay ruta DDE probada ni perfil verificado. Implementar transporte y
@@ -132,3 +230,23 @@
 - La suite host completa bajo Linux conserva fallos previos de macros POSIX con
   C99 estricto; se ejecutó por separado la suite POSIX prevista para Linux.
 - No se ha desplegado al coche ni actualizado el USB E:. No se ha hecho push.
+
+## Transporte: comprobación de la plataforma HIGH — 2026-12-09
+
+- La fábrica construye un objeto de plataforma cuyo getter constante evita el
+  registro inicial F2/F7/F4/FA y hace retornar al callback MOST y a los escritores
+  CAN. Sustituye la hipótesis de que bastaría observar/activar el registro MTP.
+- Callback del router SH4 -> CAN excluido para la instancia normal del firmware
+  original analizado. Esto no descarta toda la pasarela ni CPxyDiagnosis.
+- Corrección tras seguir BMW_APPL del Combox: el cliente TeleServices usa MOST
+  Diagnosis6/F2 para destinos ausentes del registro MOST, con canal0x50 y
+  retorno asíncrono. DF/EF incorpora una vía Tester Assistant según variante.
+  Falta identificar el servidor6/F2 y su acceso desde HmiMain. IOC/MCGW como
+  propietario sigue siendo una hipótesis, no un canal ya demostrado.
+- No se ha implementado backend nativo ni habilitado adquisición DDE.
+- Retorno por mapa de tester: una nueva petición actualiza el routing. La
+  propiedad del tester y las respuestas tardías siguen siendo parte del contrato.
+- Verificador offline: 11 checks PASS; host backend abstracto 1/1 y HSFZ
+  sintético 10/10 PASS. Sin prueba en coche, nuevo build/paquete ni despliegue.
+- Se conservan los cambios locales previos. Esta continuación modifica solo
+  documentación y añade evidencia/herramienta offline fuera del repositorio.

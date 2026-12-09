@@ -29,7 +29,12 @@ el worker puede terminar el cierre de procesos sin volver a llamar al host.
 
 ## IPC local
 
-El collector posee una única sesión HSFZ; el hilo HMI nunca ejecuta diagnosis.
+El collector posee una única sesión Tester Assistant sobre HSFZ local; el hilo
+HMI nunca ejecuta diagnosis. El portador se dirige a F0 y el envoltorio conserva
+la ECU interior del perfil. Validación y allowlist se aplican antes del envío;
+no se habilita un servicio31 genérico. El retorno exige rutina, ECU y longitud
+exactas, y separa NRC exterior del asistente y NRC interior de la DDE.
+La entrega HSFZ -> F0 real sigue pendiente de vehículo; no hay fallback directo.
 Los trabajos del perfil serializan preparación y lectura. Un resultado compartido
 se decodifica de forma atómica y publica señales con la misma marca temporal.
 Al perder conexión o rechazar un trabajo se invalidan todas las señales, se
@@ -44,7 +49,14 @@ publicador no envía un segundo valor individual de par para esa adquisición.
 EdiabasLib/BESTDIS son herramientas host de contraste; no forman parte del ABI
 CFW, del ejecutable SH4 ni de la instalación pública.
 
-Cada sesión crea `/tmp/n57-<pid>-<serial>/` con permisos 0700:
+Cada sesión crea `<data_dir>/run-<pid>-<serial>/` con permisos 0700. No se usa
+`/tmp`: en el CIC es un enlace a `/dev/shmem` y no se puede asumir semántica de
+directorio de un filesystem normal. La ruta base se limita a 80 bytes, dejando
+espacio para los endpoints en los buffers y `sockaddr_un`. Una ruta demasiado
+larga o una creación fallida aborta con un error explícito antes de lanzar hijos.
+Al cerrar solo se eliminan los endpoints y el directorio propiedad de esa sesión.
+
+Endpoints:
 
 - `super`: READY, ALIVE, EXIT desde renderer al supervisor.
 - `ui`: muestras y estado desde collector; teclas desde módulo.

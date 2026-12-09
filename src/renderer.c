@@ -14,15 +14,30 @@ static volatile sig_atomic_t stopped;
 static void stop(int s){(void)s;stopped=1;}
 typedef struct {
  const CicFwGfxV1 *api;void *ctx;unsigned char *pixels;unsigned width,height;int error;
+ int rect,shown,dirty,x1,y1,x2,y2; /* rect: provider has present_rect (CFW >= 0.8.3) */
 } Frame;
 static void flush(lv_disp_drv_t *drv,const lv_area_t *a,lv_color_t *c)
 {
- Frame *f=drv->user_data;int y;unsigned row=(unsigned)(a->x2-a->x1+1);
+ Frame *f=drv->user_data;int y;unsigned row=(unsigned)(a->x2-a->x1+1),i;
  if(a->x1<0 || a->y1<0 || a->x2>=(int)f->width || a->y2>=(int)f->height)f->error=1;
  if(!f->error){
-  for(y=a->y1;y<=a->y2;y++)memcpy(f->pixels+((unsigned)y*f->width+(unsigned)a->x1)*4,
-                                 c+(y-a->y1)*row,row*4);
-  if(lv_disp_flush_is_last(drv) && f->api->present(f->ctx,f->pixels,f->width*4))f->error=1;
+  for(y=a->y1;y<=a->y2;y++){
+   unsigned char *d=f->pixels+((unsigned)y*f->width+(unsigned)a->x1)*4;
+   memcpy(d,c+(y-a->y1)*row,row*4);
+   for(i=0;i<row;i++)d[i*4+3]=0xff; /* overlay is opaque: never let alpha wash out */
+  }
+  if(!f->dirty){f->x1=a->x1;f->y1=a->y1;f->x2=a->x2;f->y2=a->y2;f->dirty=1;}
+  else {if(a->x1<f->x1)f->x1=a->x1;if(a->y1<f->y1)f->y1=a->y1;if(a->x2>f->x2)f->x2=a->x2;if(a->y2>f->y2)f->y2=a->y2;}
+  if(lv_disp_flush_is_last(drv)){
+   int rc;
+   /* Only the changed bounding box travels to the overlay once it is shown. */
+   if(f->rect && f->shown)
+    rc=f->api->present_rect(f->ctx,f->pixels+((unsigned)f->y1*f->width+(unsigned)f->x1)*4,f->width*4,
+                            f->x1,f->y1,f->x2-f->x1+1,f->y2-f->y1+1);
+   else rc=f->api->present(f->ctx,f->pixels,f->width*4);
+   if(rc)f->error=1;else f->shown=1;
+   f->dirty=0;
+  }
  }
  lv_disp_flush_ready(drv);
 }
@@ -32,7 +47,7 @@ static const CicFwGfxV1 *provider(const char *path,void **library)
  if(!path || path[0]!='/')return NULL;
  *library=dlopen(path,RTLD_NOW|RTLD_LOCAL);if(!*library)return NULL;
  query=(CicFwGfxQueryFn)dlsym(*library,CICFW_GFX_QUERY_SYMBOL);if(!query)return NULL;
- api=query();if(!api || api->abi_major!=CICFW_GFX_ABI_MAJOR || api->struct_size<sizeof *api ||
+ api=query();if(!api || api->abi_major!=CICFW_GFX_ABI_MAJOR || api->struct_size<CICFW_GFX_BASE_SIZE ||
                !api->open || !api->present || !api->close || !api->restore)return NULL;
  return api;
 }
@@ -48,7 +63,7 @@ int main(int argc,char **argv)
   fprintf(stderr,"Actualizar CFW: LVGL incompatible con N57\n");return 78;
  }
  if(argc==2 && !strcmp(argv[1],"--check-lvgl"))return 0;
- if(argc!=6 || strlen(argv[1])>60 || strlen(argv[2])>380 ||
+ if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 ||
    (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify")))return 64;
  parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;
  if((unsigned long)getppid()!=parent)return 1;
@@ -60,6 +75,7 @@ int main(int argc,char **argv)
  api=provider(argv[3],&library);if(!api){fprintf(stderr,"CFW graphics SDK unavailable\n");goto finish;}
  if(api->open(&frame.ctx,&width,&height)){fprintf(stderr,"CFW overlay unavailable\n");goto finish;}
  frame.api=api;
+ frame.rect=api->struct_size>=CICFW_GFX_RECT_SIZE && api->present_rect;
  if(width<640 || height<400 || width>2048 || height>1024 || sizeof(lv_color_t)!=4)goto finish;
  frame.width=(unsigned)width;frame.height=(unsigned)height;
  frame.pixels=calloc((size_t)width*(unsigned)height,4);draw=malloc((size_t)width*32*sizeof *draw);

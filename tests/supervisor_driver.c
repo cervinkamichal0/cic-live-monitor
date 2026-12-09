@@ -22,7 +22,12 @@ int main(int argc,char **argv){
  if(!strcmp(argv[3],"queue"))m->event(self,CICFW_MOD_EV_KEY,8,&key);
  n57_sleep(350);
  if(!strcmp(argv[3],"focus")){
+  /* The pre-existing startup grace ignores a hidden notification during the
+     HMI page switch; genuine focus loss after that grace must still restart. */
+  m->event(self,CICFW_MOD_EV_VISIBILITY,0,NULL);m->event(self,CICFW_MOD_EV_VISIBILITY,1,NULL);n57_sleep(800);
   m->event(self,CICFW_MOD_EV_VISIBILITY,0,NULL);m->event(self,CICFW_MOD_EV_VISIBILITY,1,NULL);n57_sleep(500);
+ }else if(!strcmp(argv[3],"shmem")){
+  n57_sleep(350);assert(async_returned==0);
  }else if(!strcmp(argv[3],"queue")){
   key.key=2;m->event(self,CICFW_MOD_EV_KEY,2,&key);assert(!returned);
   m->event(self,CICFW_MOD_EV_KEY,2,&key);assert(returned==1);

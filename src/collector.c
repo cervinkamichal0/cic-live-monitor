@@ -12,7 +12,8 @@ static void stop(int s){(void)s;stopped=1;}
 static int identify(N57Session *s,const N57Profile *p,N57Response *r)
 {
  static const unsigned char req[]={0x22,0xf1,0x50},pre[]={0x62,0xf1,0x50};
- if(!s->opened && n57_session_open(s,6801,p->target,p->tester))return -1;
+ memset(r,0,sizeof *r);
+ if(!s->opened && n57_session_open_tas(s,6801,p->target,p->tester))return -1;
  return n57_session_query(s,req,3,pre,3,r);
 }
 /* Resume after EAGAIN. Snapshots repair dropped values/status/results. */
@@ -64,7 +65,7 @@ int main(int argc,char **argv)
  uint32_t now,last_log=0,last_id=0,due[N57_PROFILE_READS],dtc_generation=0;
  unsigned page=0,ready=0,valid_profile=0,next=0,cursor=0;int fd,probe_only,demo;
  unsigned long parent;char *end;
- if(argc!=6 || strlen(argv[1])>60 || strlen(argv[2])>380 || strlen(argv[3])>380 ||
+ if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 || strlen(argv[3])>380 ||
    (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify")))return 64;
  parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;
  demo=!strcmp(argv[4],"--demo");probe_only=!strcmp(argv[4],"--identify");
@@ -118,7 +119,7 @@ int main(int argc,char **argv)
     else if(response.size==profile.match_size && !memcmp(response.bytes,profile.match,response.size)){
      ready=1;strcpy(status,"DDE identificada / valores de solo lectura");
     }else {valid_profile=0;n57_session_close(&diag);strcpy(status,"Identidad DDE distinta: perfil rechazado");}
-   }else snprintf(status,sizeof status,"DDE sin respuesta valida (rc=%d NRC=%02X)",r,response.nrc);
+   }else snprintf(status,sizeof status,"TAS/DDE sin respuesta (rc=%d NRC=%02X TAS=%02X)",r,response.nrc,response.gateway_nrc);
   }else if(ready && !probe_only){
    unsigned checked;
    for(checked=0;checked<profile.job_count;checked++){
