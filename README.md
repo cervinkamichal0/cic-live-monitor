@@ -4,6 +4,17 @@ Aplicación independiente para **BMW E90 2009, N57 3.0 245 CV**, sobre CIC HIGH,
 QNX 6.3 / SH4. **CFW es una dependencia obligatoria**, no un directorio de este
 repositorio. Tampoco depende de Android Auto.
 
+<p align="center">
+  <img src="docs/images/drive-1280.png" width="49%" alt="Conducción">
+  <img src="docs/images/engine-1280.png" width="49%" alt="Motor">
+  <img src="docs/images/dpf-active-1280.png" width="49%" alt="DPF regenerando">
+  <img src="docs/images/charts-1280.png" width="49%" alt="Gráficas">
+  <img src="docs/images/diagnosis-1280.png" width="49%" alt="Diagnóstico">
+  <img src="docs/images/settings-1280.png" width="49%" alt="Ajustes">
+</p>
+
+*Vistas previas host con datos DEMO, no lecturas del coche.*
+
 ## Estado
 
 Desarrollo local. No instalada ni probada en vehículo.
