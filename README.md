@@ -92,7 +92,7 @@ antiguo del compilador QNX. Las pruebas de red solo usan un servidor simulado lo
 
 ## Instalación mediante CFW
 
-El build genera `out/n57-monitor-0.2.3-cfw.zip` con:
+El build genera `out/n57-monitor-0.2.12-cfw.zip` con:
 
 ```text
 plugins/n57-monitor/plugin.ini
@@ -105,14 +105,42 @@ plugins/n57-monitor/n57-probe
 
 Extraer en USB y usar **Apps → Gestionar apps** de CFW. No se crea un autorun,
 no se instala nada en flash y el build nunca copia a un USB físico.
-CFW debe aportar la ABI 3 y las capacidades gráficas, teclas y visibilidad.
+CFW debe aportar la ABI 4 y las capacidades gráficas, teclas y visibilidad.
 Los perfiles sin esas capacidades presentan el error antes de entrar al overlay.
 Actualizar una biblioteca native ya cargada exige reiniciar CFW/HmiMain según
 el procedimiento del framework; no se descarga código vivo.
 
-Menú de la app: instrumentos reales, demostración e identificación de DDE.
+El menú incluye dos pruebas por separado:
+
+- **Prueba TAS / HSFZ: identificar DDE**. Envía una sola consulta de identificación
+  por apertura usando el perfil de solo lectura incluido. El log distingue ACK,
+  NACK y respuestas de TAS y de la DDE. Sal y vuelve a entrar para repetirla.
+- **Prueba IPC / V850: comprobar canal 3**. Consulta los metadatos de
+  `/dev/ipc/ioc/ch3` y registra también el estado de los canales 2, 5 y 6.
+  La presencia del nodo comprueba su visibilidad desde QNX. La entrega de
+  diagnosis por esta vía sigue pendiente. La prueba no abre los dispositivos.
+
+- **Conexion V850: CH3 + CH4 (pasiva)**. Comprueba los dos nodos y busca
+  los nombres completos en los descriptores de CicHighEceUsaRoot mediante
+  pidin. Una captura por apertura. Atrás vuelve al menú. Si pidin no expone
+  las rutas, la apertura queda sin verificar. Consultar las líneas [ioc-link]
+  del registro CFW. No se abre ningún canal del IOC ni se usa TAS o la DDE.
+
 Los procesos auxiliares solo se lanzan desde el módulo CFW y comprueban la
 identidad de su proceso padre. Si desaparece HmiMain, salen sin continuar la sesión.
+
+CFW reúne el módulo, el collector, el renderer y la recuperación en
+`logs/n57-monitor/plugin.log`. La exportación genérica deja el fichero en
+`CFWLOGS/n57-monitor/plugin.log` en el USB.
+En diagnosis se registran el motivo de aceptación o bloqueo del perfil, la
+conexión local, las tramas enviadas y recibidas, el ACK/NACK HSFZ y el resultado
+de TAS y de la DDE por separado. Los errores de trabajos en vivo y el resultado
+de la lectura de averías aparecen en el mismo fichero.
+
+**Prueba de fondo (sin diagnosis)** muestra la referencia oscura del instalador
+durante seis segundos y pasa al cuadro del N57 en modo demo. Ambas pantallas
+usan fotogramas completos y la misma capa. El log anota el color del primer
+píxel y el resultado que devolvió CFW al presentar cada fase. BACK sale.
 
 ## Manejo
 

@@ -5,6 +5,12 @@
 #ifndef _WIN32
 #include <signal.h>
 #endif
+static void trace(const char *event,const unsigned char *data,unsigned size)
+{
+ unsigned i;fprintf(stderr,"%s",event);
+ for(i=0;i<size && i<24;i++)fprintf(stderr," %02X",data[i]);
+ fputc('\n',stderr);
+}
 int main(int argc,char **argv)
 {
  N57Session s;N57Response r;int rc,i,count;
@@ -16,6 +22,7 @@ int main(int argc,char **argv)
  signal(SIGPIPE,SIG_IGN);
 #endif
  n57_session_init(&s);memset(&r,0,sizeof r);
+ n57_diag_trace=trace;
  rc=n57_session_open_tas(&s,(unsigned)atoi(argv[1]),0x12,0xf4);
  if(rc)return 3;
  if(!strcmp(argv[2],"denied")){

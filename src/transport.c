@@ -2,6 +2,7 @@
 #include "n57/diag.h"
 #include <string.h>
 #include <errno.h>
+#include <stdio.h>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <windows.h>
@@ -41,14 +42,30 @@ static int wait_socket(N57Socket s,int writing,uint32_t deadline)
   if(!retry_error(socket_error()))return -1;
  }
 }
+void (*n57_diag_trace)(const char *what,const unsigned char *bytes,unsigned size);
+#define TRACE(w,b,n) do{if(n57_diag_trace)n57_diag_trace((w),(b),(n));}while(0)
+static void trace_error(const char *event,int error)
+{
+ char detail[64];snprintf(detail,sizeof detail,"%s error=%d",event,error);
+ TRACE(detail,0,0);
+}
 static int transfer(N57Socket s,unsigned char *b,unsigned n,int writing,uint32_t deadline)
 {
  unsigned pos=0;
  while(pos<n){
-  int r;if(wait_socket(s,writing,deadline)<=0)return 0;
+  int r=wait_socket(s,writing,deadline);
+  if(r<=0){
+   if(r<0)trace_error(writing?"wait write":"wait read",socket_error());
+   else TRACE(writing?"write timeout":"read timeout",0,0);
+   return 0;
+  }
   r=writing?send(s,(const char*)b+pos,(int)(n-pos),0):recv(s,(char*)b+pos,(int)(n-pos),0);
   if(r>0)pos+=(unsigned)r;
-  else if(r==0 || !retry_error(socket_error()))return 0;
+  else if(!r){TRACE(writing?"send returned zero":"peer closed TCP connection",0,0);return 0;}
+  else{
+   int error=socket_error();
+   if(!retry_error(error)){trace_error(writing?"send":"recv",error);return 0;}
+  }
  }
  return 1;
 }
@@ -84,31 +101,41 @@ int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester
  socklen_t optlen=sizeof err;
 #endif
  n57_session_close(s);
- if(!port || port>65535 || !target || target>255 || !tester || tester>255 || target==tester)return -1;
+ if(!port || port>65535 || !target || target>255 || !tester || tester>255 || target==tester){
+  TRACE("invalid HSFZ connection parameters",0,0);return -1;
+ }
 #ifdef _WIN32
  if(WSAStartup(MAKEWORD(2,2),&ws))return -1;
 #endif
  sock=socket(AF_INET,SOCK_STREAM,0);
  if(sock==BAD_SOCKET){
+  trace_error("socket",socket_error());
 #ifdef _WIN32
  WSACleanup();
 #endif
   return -1;
  }
  s->socket=(uintptr_t)sock;s->opened=1;s->target=target;s->tester=tester;s->assistant=0;
- if(nonblocking(sock))goto fail;
+ if(nonblocking(sock)){trace_error("set nonblocking",socket_error());goto fail;}
  memset(&a,0,sizeof a);a.sin_family=AF_INET;a.sin_port=htons((unsigned short)port);
  a.sin_addr.s_addr=htonl(0x7f000001UL);
  if(connect(sock,(struct sockaddr*)&a,sizeof a)!=0){
-  if(!connecting(socket_error()) || wait_socket(sock,1,clock_ms()+s->response_ms)<=0)goto fail;
-  if(getsockopt(sock,SOL_SOCKET,SO_ERROR,(char*)&err,&optlen)!=0 || err)goto fail;
+  err=socket_error();
+  if(!connecting(err)){trace_error("connect",err);goto fail;}
+  err=wait_socket(sock,1,clock_ms()+s->response_ms);
+  if(err<0){trace_error("wait connect",socket_error());goto fail;}
+  if(!err){TRACE("connect timeout",0,0);goto fail;}
+  if(getsockopt(sock,SOL_SOCKET,SO_ERROR,(char*)&err,&optlen)!=0){trace_error("get SO_ERROR",socket_error());goto fail;}
+  if(err){trace_error("connect SO_ERROR",err);goto fail;}
  }
+ TRACE("connected",0,0);
  return 0;
 fail:n57_session_close(s);return -1;
 }
 int n57_session_open_tas(N57Session *s,unsigned port,unsigned target,unsigned tester)
 {
  if(!target || target>255 || target==N57_TAS_ADDRESS || target==tester){
+  TRACE("invalid TAS target",0,0);
   n57_session_close(s);return -1;
  }
  if(n57_session_open(s,port,N57_TAS_ADDRESS,tester))return -1;
@@ -174,7 +201,8 @@ int n57_session_query(N57Session *s,const unsigned char *req,unsigned size,
  unsigned char tx[N57_REQUEST_BYTES+15],head[6],body[N57_DIAG_BYTES+9];
  unsigned i,n,type,wire_size=size;int result=2;uint32_t deadline,total;N57Socket sock;
  memset(out,0,sizeof *out);
- if(!s->opened || !n57_request_allowed(req,size,prefix,pn))return -1;
+ if(!s->opened){TRACE("request blocked: session closed",0,0);return -1;}
+ if(!n57_request_allowed(req,size,prefix,pn)){TRACE("request blocked by read-only guard",0,0);return -1;}
  if(s->ops)return query_raw(s,req,size,prefix,pn,out);
  sock=(N57Socket)s->socket;total=clock_ms()+s->total_ms;deadline=clock_ms()+s->response_ms;
  memset(tx,0,8);tx[5]=1;
@@ -186,31 +214,39 @@ int n57_session_query(N57Session *s,const unsigned char *req,unsigned size,
  }else memcpy(tx+8,req,size);
  tx[2]=(unsigned char)((wire_size+2u)>>8);tx[3]=(unsigned char)(wire_size+2u);
  if((int32_t)(deadline-total)>0)deadline=total;
- if(!transfer(sock,tx,wire_size+8u,1,deadline))goto done;
+ if(!transfer(sock,tx,wire_size+8u,1,deadline)){TRACE("request not fully sent",tx,wire_size+8u);goto done;}
+ TRACE("tx",tx,wire_size+8u);
  for(i=0;i<256;i++){
   if((int32_t)(deadline-total)>0)deadline=total;
-  if(!transfer(sock,head,6,0,deadline))goto done;
-  if(head[0] || head[1]){result=-1;goto done;}
+  if(!transfer(sock,head,6,0,deadline)){TRACE(out->ack?"no response after ack":"no ack/response",0,0);goto done;}
+  if(head[0] || head[1]){TRACE("invalid HSFZ header",head,6);result=-1;goto done;}
   n=((unsigned)head[2]<<8)|head[3];type=((unsigned)head[4]<<8)|head[5];
-  if(n>(s->assistant?sizeof body:N57_DIAG_BYTES)){result=-1;goto done;}
-  if(n && !transfer(sock,body,n,0,deadline))goto done;
+  if(n>(s->assistant?sizeof body:N57_DIAG_BYTES)){TRACE("HSFZ payload too large",head,6);result=-1;goto done;}
+  if(n && !transfer(sock,body,n,0,deadline)){TRACE("short body",head,6);goto done;}
+  {unsigned char t[6+N57_DIAG_BYTES+9];memcpy(t,head,6);if(n)memcpy(t+6,body,n);TRACE("rx",t,n+6u);}
   if(type==0x12){
    unsigned char alive[]={0,0,0,2,0,0x13,0,0};alive[7]=(unsigned char)s->tester;
    if(!transfer(sock,alive,sizeof alive,1,deadline))goto done;
    continue;
   }
-  if(type==0xff){result=4;goto done;}
+  if(type==0xff){TRACE("HSFZ NACK",body,n);result=4;goto done;}
   if(type==2){
-   if(!n || n>wire_size+2u || memcmp(body,tx+6,n)){result=-1;goto done;}
-   out->ack=1;continue;
+   if(!n || n>wire_size+2u || memcmp(body,tx+6,n)){TRACE("HSFZ ACK does not match request",body,n);result=-1;goto done;}
+   TRACE("HSFZ ACK",0,0);out->ack=1;continue;
   }
   if(type!=1)continue;
-  if(n<3){result=-1;goto done;}
+  if(n<3){TRACE("HSFZ data frame too short",body,n);result=-1;goto done;}
   result=s->assistant?accept_tas(s,body[0],body[1],body+2,n-2u,req,prefix,pn,out):
                       accept_uds(s,body[0],body[1],body+2,n-2u,req,prefix,pn,out);
-  if(result==3){result=2;continue;}
-  if(result==5){deadline=clock_ms()+s->pending_ms;result=2;continue;}
-  if(result==0 || result==1)return result;
+  if(result==3){TRACE("ignored response from different address",0,0);result=2;continue;}
+  if(result==5){
+   TRACE(s->assistant && n==5?"TAS response pending":"DDE response pending",0,0);
+   deadline=clock_ms()+s->pending_ms;result=2;continue;
+  }
+  if(!result){TRACE("DDE positive response",0,0);return result;}
+  if(result==1){unsigned char nrc=(unsigned char)out->nrc;TRACE("DDE negative response NRC", &nrc,1);return result;}
+  if(result==4){unsigned char nrc=(unsigned char)out->gateway_nrc;TRACE("TAS negative response NRC",&nrc,1);}
+  else TRACE("invalid TAS/DDE response",0,0);
   goto done;
  }
  result=-1;
@@ -245,7 +281,9 @@ int n57_job_read(N57Session *s,const N57Profile *p,unsigned job,
  }
  rc=n57_session_query(s,j->read.request,j->read.size,j->read.prefix,j->read.prefix_size,r);
  if(rc)return rc;
- for(i=0;i<p->count;i++)if(p->reads[i].job==job && n57_decode(&p->reads[i],r->bytes,r->size,&temp[i]))return -1;
+ for(i=0;i<p->count;i++)if(p->reads[i].job==job && n57_decode(&p->reads[i],r->bytes,r->size,&temp[i])){
+  TRACE("DDE payload could not be decoded",0,0);return -1;
+ }
  for(i=0;i<p->count;i++)if(p->reads[i].job==job)values[i]=temp[i];
  return 0;
 }

@@ -1,5 +1,47 @@
 # Ejecución — docs/PLAN.md
 
+## Conexión V850 — candidata 0.2.12
+
+El sexto botón conserva las pruebas anteriores. El recolector consulta CH3 y
+CH4 con stat y ejecuta una vez pidin filtrado por CicHighEceUsaRoot. La
+espera de salida está limitada a 1200 ms y la captura a 32767 bytes. Solo
+se registra el resumen, sin volcar descriptores ajenos. El resultado depende
+del formato y permisos de pidin en el CIC. No confirma tráfico ni diagnosis.
+Faltan una prueba en E90 y el transporte de solicitud y respuesta por CfIpc.
+El perfil de identificación de solo lectura sigue asociado a TAS. El catálogo
+PRG privado sirve de referencia en PC y queda fuera del ZIP.
+
+## Comparación de rutas — candidata 0.2.11
+
+- Dos opciones independientes en el menú. TAS/HSFZ conserva el perfil de
+  identificación incluido y ejecuta un intento por apertura.
+- IPC/V850 comprueba el nodo `ch3` con `stat` desde el recolector. Los canales
+  2, 5 y 6 sirven de referencia en el log. La prueba no abre dispositivos ni envía
+  una petición a la DDE. El encaminamiento al objeto de diagnosis y su retorno
+  siguen pendientes de acreditación en el E90.
+
+## Comparación del fondo — candidata 0.2.10
+
+- En el coche el instalador CFW muestra el fondo oscuro, la barra en color y
+  el texto legible. La prueba del N57 reproduce ese fondo y luego muestra el
+  cuadro Demo con el mismo renderer, el mismo overlay y fotogramas completos.
+- Se registra el píxel de la esquina de ambos frames antes de interpretar el
+  fallo. La comparación visual en coche queda pendiente.
+
+## Evidencia de diagnosis — candidata 0.2.9
+
+- Registro de la puerta de perfil, cada intento de identificación y su
+  resultado con ACK y códigos de respuesta separados. Se distingue cierre TCP,
+  espera agotada, NACK HSFZ, NRC TAS y NRC DDE.
+- Pruebas con transportador local simulado cubren respuestas y fallos. La
+  recogida de estas trazas mediante CFW en el coche queda pendiente.
+
+## Logging compartido — candidata 0.2.8 + CFW 0.8.4
+
+- El módulo usa `host->log` y lanza sus procesos con `host->spawn_logged`. CFW
+  reúne sus trazas en un fichero por plugin y las exporta con el instalador genérico.
+- Verificación en coche pendiente.
+
 
 ## Rendimiento y fondo — candidata 0.2.6 + CFW 0.8.3, 2026-12-09
 

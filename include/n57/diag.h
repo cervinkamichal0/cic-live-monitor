@@ -71,6 +71,8 @@ int n57_session_open_tas(N57Session *s,unsigned port,unsigned target,unsigned te
  * session intact; success closes the previous session and retains timeouts. */
 int n57_session_attach(N57Session *s,const N57TransportOps *ops,void *context,unsigned target,unsigned tester);
 void n57_session_close(N57Session *s);
+/* Optional wire trace (car diagnosis): what = "tx", "rx", or a reason. */
+extern void (*n57_diag_trace)(const char *what,const unsigned char *bytes,unsigned size);
 int n57_session_query(N57Session *s,const unsigned char *req,unsigned size,
                       const unsigned char *prefix,unsigned prefix_size,N57Response *out);
 int n57_request_allowed(const unsigned char *req,unsigned size,const unsigned char *pre,unsigned pn);

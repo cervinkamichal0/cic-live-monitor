@@ -74,6 +74,32 @@ class TesterAssistantTests(unittest.TestCase):
     def test_ack_is_not_an_ecu_response(self):
         self.assertEqual(self.exchange([frame(2, REQUEST)]).returncode, 2)
 
+    def test_trace_distinguishes_router_ack_ecu_and_assistant(self):
+        cases = [
+            (b'', ('peer closed TCP connection', 'no ack/response'), 'HSFZ ACK\n'),
+            (frame(2, REQUEST), ('HSFZ ACK', 'no response after ack'), 'DDE positive response'),
+            (frame(2, REQUEST) + frame(1, POSITIVE),
+             ('HSFZ ACK', 'DDE positive response'), 'no response after ack'),
+            (frame(1, bytes.fromhex('f0f471010f0b1200037f2212')),
+             ('DDE negative response NRC 12',), 'TAS negative response'),
+            (frame(1, bytes.fromhex('f0f47f3122')),
+             ('TAS negative response NRC 22',), 'DDE negative response'),
+            (frame(0xff, b''), ('HSFZ NACK',), 'TAS negative response'),
+            (frame(1, bytes.fromhex('f0f471010f0b12000762f150010203')),
+             ('invalid TAS/DDE response',), 'DDE positive response'),
+        ]
+        for reply, expected, absent in cases:
+            with self.subTest(reply=reply.hex()):
+                def server(s):
+                    self.assertEqual(receive(s), (1, REQUEST))
+                    if reply:
+                        s.sendall(reply)
+                result = self.run_driver('once', server)
+                self.assertIn('tx ', result.stderr)
+                for message in expected:
+                    self.assertIn(message, result.stderr)
+                self.assertNotIn(absent, result.stderr)
+
     def test_inner_negative_is_dde_nrc(self):
         r = self.exchange([frame(1, bytes.fromhex('f0f471010f0b1200037f2212'))])
         self.assertEqual(r.returncode, 1, r.stdout)
@@ -179,6 +205,8 @@ class TesterAssistantTests(unittest.TestCase):
         r = self.run_driver('pending-deadline', server)
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn('opened=0', r.stdout)
+        self.assertIn('TAS response pending', r.stderr)
+        self.assertIn('read timeout', r.stderr)
         self.assertLess(time.monotonic() - started, 1.5)
 
 

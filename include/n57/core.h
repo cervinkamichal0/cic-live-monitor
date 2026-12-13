@@ -24,7 +24,7 @@ typedef struct { double value[3]; unsigned valid; uint32_t stamp; } N57Point;
 typedef struct {
  N57Sample sample[N57_SIGNALS];
  N57Point history[N57_HISTORY];
- unsigned history_head, history_count, page, selected, detail, demo;
+ unsigned history_head, history_count, page, selected, detail, demo, ioc_check;
  unsigned favorites[3], favorite_slot, units_cv, logging, log_error;
  double limits[3]; /* Personal upper limits: coolant C, oil C, relative boost bar. 0=off. */
  uint32_t history_stamp;

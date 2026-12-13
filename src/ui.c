@@ -67,9 +67,9 @@ static void build(N57Ui *u,const N57Model *m)
  memset(u->series,0,sizeof u->series);u->chart=NULL;u->detail=NULL;u->page=m->page;u->detail_id=m->detail;
  label(u->screen,"N57",24,15,100,&lv_font_montserrat_28,TEXT);
  label(u->screen,"E90  /  3.0 DIESEL  /  245 CV",124,24,w-330,&lv_font_montserrat_14,MUTED);
- {lv_obj_t *badge=label(u->screen,m->demo?"DEMO":"DDE",w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
+ {lv_obj_t *badge=label(u->screen,m->ioc_check?"IPC":(m->demo?"DEMO":"DDE"),w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
  lv_obj_set_style_text_align(badge,LV_TEXT_ALIGN_RIGHT,0);}
- for(i=0;i<N57_PAGES;i++){
+ for(i=0;!m->ioc_check && i<N57_PAGES;i++){
   int x=(int)i*w/N57_PAGES;lv_obj_t *p=panel(u->screen,x+3,h-43,w/N57_PAGES-6,39);
   lv_obj_set_style_bg_color(p,lv_color_hex(m->page==i?0x293342:BG),0);
   {lv_obj_t *t=label(p,pages[i],2,10,w/N57_PAGES-10,&lv_font_montserrat_14,m->page==i?AMBER:MUTED);
@@ -113,11 +113,16 @@ static void build(N57Ui *u,const N57Model *m)
   label(u->screen,"Escala normalizada 0-100%  /  ventana de 5 minutos",26,top+23,w-52,&lv_font_montserrat_14,MUTED);
  }else if(m->page==N57_DIAG_PAGE){
   lv_obj_t *p=panel(u->screen,24,top,w-48,bottom-top-8);
-  label(p,"CENTRALITA MOTOR",18,15,w-84,&lv_font_montserrat_14,AMBER);
+  label(p,m->ioc_check==2?"CONEXION V850 / CH3 + CH4":m->ioc_check?"PRUEBA IPC / V850":"CENTRALITA MOTOR",18,15,w-84,&lv_font_montserrat_14,AMBER);
   label(p,m->identity,18,43,w-84,&lv_font_montserrat_20,TEXT);
-  label(p,"Pulsar iDrive: leer averias (solo lectura)",18,81,w-84,&lv_font_montserrat_14,MUTED);
-  if(!m->dtc_count)label(p,"Sin lectura de averias realizada",18,124,w-84,&lv_font_montserrat_20,MUTED);
-  for(i=0;i<m->dtc_count && i<8;i++)label(p,m->dtc[i],18,108+(int)i*25,w-84,&lv_font_montserrat_20,TEXT);
+  if(m->ioc_check){
+   label(p,m->ioc_check==2?"Solo observacion. Sin prueba CAN ni consulta a la DDE.":"Comprobacion del nodo. Sin consulta a la DDE.",18,81,w-84,&lv_font_montserrat_14,MUTED);
+   label(u->screen,"Atras: volver al menu",24,h-33,w-48,&lv_font_montserrat_14,MUTED);
+  }else{
+   label(p,"Pulsar iDrive: leer averias (solo lectura)",18,81,w-84,&lv_font_montserrat_14,MUTED);
+   if(!m->dtc_count)label(p,"Sin lectura de averias realizada",18,124,w-84,&lv_font_montserrat_20,MUTED);
+   for(i=0;i<m->dtc_count && i<8;i++)label(p,m->dtc[i],18,108+(int)i*25,w-84,&lv_font_montserrat_20,TEXT);
+  }
  }else {
   const char *items[7];char limits[3][96];items[0]=m->units_cv?"Potencia: CV":"Potencia: kW";
   items[1]=m->logging?"Registro CSV: activado":"Registro CSV: desactivado";
@@ -158,6 +163,7 @@ static unsigned long build_key(const N57Model *m)
  unsigned long h=2166136261UL;unsigned i;
  h=mix(h,&m->page,sizeof m->page);h=mix(h,&m->detail,sizeof m->detail);
  h=mix(h,&m->selected,sizeof m->selected);h=mix(h,&m->demo,sizeof m->demo);
+ h=mix(h,&m->ioc_check,sizeof m->ioc_check);
  h=mix(h,m->favorites,sizeof m->favorites);h=mix(h,&m->favorite_slot,sizeof m->favorite_slot);
  h=mix(h,&m->units_cv,sizeof m->units_cv);h=mix(h,&m->logging,sizeof m->logging);
  h=mix(h,m->limits,sizeof m->limits);h=mix(h,m->identity,strlen(m->identity));

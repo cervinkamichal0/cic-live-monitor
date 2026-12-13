@@ -8,5 +8,4 @@ int n57_ipc_open(const char *path);
 void n57_ipc_close(int fd,const char *path);
 int n57_ipc_send(int fd,const char *path,const char *text);
 int n57_ipc_recv(int fd,char *out,unsigned cap);
-int n57_spawn(const char *path,...); /* argv[0]=path, remaining args end with NULL */
 #endif

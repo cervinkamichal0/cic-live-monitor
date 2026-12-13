@@ -62,7 +62,10 @@ def verify_package(path):
             if struct.unpack_from('<H',data,16)[0]!=(3 if name.endswith('.so') else 2):
                 raise ValueError('Unexpected ELF type: '+name)
         plugin=z.read(PREFIX+'plugin.ini').decode()
-        if 'min_framework=3' not in plugin or 'type=native' not in plugin:raise ValueError('Missing mandatory CFW dependency')
+        metadata=plugin.splitlines()
+        framework_abi=receipt['dependencies']['cfw']['framework_abi']
+        if f'min_framework={framework_abi}' not in metadata or 'type=native' not in metadata:
+            raise ValueError('Missing mandatory CFW dependency')
         if receipt['dependencies']!=json.loads(z.read(PREFIX+'dependencies.lock.json')):
             raise ValueError('Dependency lock mismatch')
         if receipt['cfw']['lvgl_contract']!=receipt['dependencies']['lvgl']['contract']:

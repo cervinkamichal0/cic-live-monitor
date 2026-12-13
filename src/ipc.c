@@ -7,25 +7,6 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <sys/stat.h>
-#include <stdarg.h>
-#ifdef __QNXNTO__
-#include <process.h>
-#else
-#include <spawn.h>
-extern char **environ;
-#endif
-int n57_spawn(const char *path,...)
-{
- char *args[12];unsigned count=1;va_list ap;
- args[0]=(char*)path;va_start(ap,path);
- while(count<12 && (args[count]=va_arg(ap,char*))!=NULL)++count;
- va_end(ap);if(count==12)return -1;
-#ifdef __QNXNTO__
- return spawnv(P_NOWAIT,path,args);
-#else
- {pid_t pid;return posix_spawn(&pid,path,NULL,NULL,args,environ)?-1:(int)pid;}
-#endif
-}
 uint32_t n57_now(void)
 {
  struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t))return 0;
