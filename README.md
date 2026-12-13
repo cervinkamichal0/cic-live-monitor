@@ -4,6 +4,17 @@ Aplicación independiente para **BMW E90 2009, N57 3.0 245 CV**, sobre CIC HIGH,
 QNX 6.3 / SH4. **CFW es una dependencia obligatoria**, no un directorio de este
 repositorio. Tampoco depende de Android Auto.
 
+<p align="center">
+  <img src="docs/images/drive-1280.png" width="49%" alt="Conducción">
+  <img src="docs/images/engine-1280.png" width="49%" alt="Motor">
+  <img src="docs/images/dpf-active-1280.png" width="49%" alt="DPF regenerando">
+  <img src="docs/images/charts-1280.png" width="49%" alt="Gráficas">
+  <img src="docs/images/diagnosis-1280.png" width="49%" alt="Diagnóstico">
+  <img src="docs/images/settings-1280.png" width="49%" alt="Ajustes">
+</p>
+
+*Vistas previas host con datos DEMO, no lecturas del coche.*
+
 ## Estado
 
 Desarrollo local. No instalada ni probada en vehículo.
@@ -79,7 +90,7 @@ python tools/build.py --sh4
 ```
 
 `QNX_HOST` y `QNX_TARGET` permiten cambiar la ubicación del toolchain.
-El SDK CFW 0.7 (`out/sdk` o el ZIP SDK extraído) incluye LVGL 8.3.11
+El SDK CFW fijado en dependencies.lock.json (`out/sdk` o el ZIP SDK extraído) incluye LVGL 8.3.11
 compilado, cabeceras, configuración y manifiesto con hashes. `--sdk` acepta ese
 SDK exportado; no hace falta el checkout CFW. N57 no descarga ni compila fuentes
 LVGL y no distribuye una copia del motor ni un `lv_conf.h` propio.
@@ -92,7 +103,7 @@ antiguo del compilador QNX. Las pruebas de red solo usan un servidor simulado lo
 
 ## Instalación mediante CFW
 
-El build genera `out/n57-monitor-0.2.12-cfw.zip` con:
+El build genera `out/n57-monitor-0.2.13-cfw.zip` con:
 
 ```text
 plugins/n57-monitor/plugin.ini
@@ -103,7 +114,11 @@ plugins/n57-monitor/n57-collect
 plugins/n57-monitor/n57-probe
 ```
 
-Extraer en USB y usar **Apps → Gestionar apps** de CFW. No se crea un autorun,
+Copia la carpeta `plugins` a la raíz del USB. Debe quedar `plugins/n57-monitor/plugin.ini`. Si ya hay otras apps conserva sus carpetas. Para actualizar sustituye la carpeta de N57 completa. En CFW 0.8.5 usa **CD/Multimedia → Apps → Gestionar apps**. Selecciona + N57 Monitor o, si ya está instalado, N57 Monitor → Actualizar a 0.2.13. Espera al resultado y reinicia el CIC si CFW lo solicita. Para abrirlo vuelve a Apps.
+
+En el laboratorio [feature/native-hmi](https://github.com/josemalm32/cic-plugin-framework/blob/c27259a/docs/rutas-hmi.md) el descriptor pide **Info vehículo → N57 Monitor**. Se gestiona desde Ajustes CFW. El XML y el manifiesto BMW se generan en el framework antes del arranque. Copiar el plugin al USB por sí solo no registra esta entrada. Sin acceso directo disponible se puede abrir desde las opciones de la instalación en el gestor experimental. El plugin conserva `autostart=0` y la ABI 4. La integración con el destino BMW en vehículo queda pendiente.
+
+No se crea un autorun,
 no se instala nada en flash y el build nunca copia a un USB físico.
 CFW debe aportar la ABI 4 y las capacidades gráficas, teclas y visibilidad.
 Los perfiles sin esas capacidades presentan el error antes de entrar al overlay.
