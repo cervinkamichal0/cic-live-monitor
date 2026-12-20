@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#ffb43c"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#8b98a9"/>
+    </marker>
+  </defs>
+  <rect width="960" height="420" rx="12" fill="#0b1017"/>
+  <text x="24" y="34" fill="#e6edf3" font-size="18" font-weight="600">Route to the engine ECU</text>
+
+  <rect x="24" y="64" width="190" height="86" rx="10" fill="#1b2635" stroke="#33465f"/>
+  <text x="40" y="90" fill="#e6edf3" font-weight="600">n57-collect</text>
+  <text x="40" y="112" fill="#8b98a9" font-size="12">tester model 06/F7</text>
+  <text x="40" y="130" fill="#8b98a9" font-size="12">TCP 127.0.0.1:10200</text>
+
+  <rect x="274" y="64" width="190" height="86" rx="10" fill="#1b2635" stroke="#33465f"/>
+  <text x="290" y="90" fill="#e6edf3" font-weight="600">CIC MOIP server</text>
+  <text x="290" y="112" fill="#8b98a9" font-size="12">registry, FktID 0050</text>
+  <text x="290" y="130" fill="#8b98a9" font-size="12">MOST diagnosis 06</text>
+
+  <rect x="524" y="64" width="190" height="86" rx="10" fill="#1b2635" stroke="#33465f"/>
+  <text x="540" y="90" fill="#e6edf3" font-weight="600">JBE gateway</text>
+  <text x="540" y="112" fill="#8b98a9" font-size="12">K-CAN to PT-CAN only for</text>
+  <text x="540" y="130" fill="#8b98a9" font-size="12">testers F7 and FA</text>
+
+  <rect x="774" y="64" width="162" height="86" rx="10" fill="#1b2635" stroke="#ffb43c"/>
+  <text x="790" y="90" fill="#e6edf3" font-weight="600">DDE (ECU 12)</text>
+  <text x="790" y="112" fill="#8b98a9" font-size="12">D73N57B0, KWP2000</text>
+  <text x="790" y="130" fill="#8b98a9" font-size="12">PT-CAN</text>
+
+  <path d="M214 107 L274 107" stroke="#ffb43c" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M464 107 L524 107" stroke="#ffb43c" stroke-width="2" fill="none" marker-end="url(#a)"/>
+  <path d="M714 107 L774 107" stroke="#ffb43c" stroke-width="2" fill="none" marker-end="url(#a)"/>
+
+  <text x="24" y="196" fill="#e6edf3" font-weight="600">Request frame (tester F7, ECU 12, KWP 1A 80)</text>
+  <g font-family="Consolas, Menlo, monospace" font-size="13">
+    <rect x="24" y="210" width="76" height="40" rx="4" fill="#131b26" stroke="#2c3a4d"/>
+    <text x="34" y="228" fill="#e6edf3">00 10</text><text x="34" y="244" fill="#8b98a9" font-size="10">length</text>
+    <rect x="104" y="210" width="76" height="40" rx="4" fill="#131b26" stroke="#2c3a4d"/>
+    <text x="114" y="228" fill="#e6edf3">02 DB</text><text x="114" y="244" fill="#8b98a9" font-size="10">type, sub</text>
+    <rect x="184" y="210" width="76" height="40" rx="4" fill="#131b26" stroke="#2c3a4d"/>
+    <text x="194" y="228" fill="#e6edf3">00 00</text><text x="194" y="244" fill="#8b98a9" font-size="10">reserved</text>
+    <rect x="264" y="210" width="76" height="40" rx="4" fill="#131b26" stroke="#2c3a4d"/>
+    <text x="274" y="228" fill="#e6edf3">06 F7</text><text x="274" y="244" fill="#8b98a9" font-size="10">FB, inst</text>
+    <rect x="344" y="210" width="76" height="40" rx="4" fill="#131b26" stroke="#2c3a4d"/>
+    <text x="354" y="228" fill="#e6edf3">00 50</text><text x="354" y="244" fill="#8b98a9" font-size="10">FktID</text>
+    <rect x="424" y="210" width="76" height="40" rx="4" fill="#131b26" stroke="#2c3a4d"/>
+    <text x="434" y="228" fill="#e6edf3">00 00</text><text x="434" y="244" fill="#8b98a9" font-size="10">OpType, -</text>
+    <rect x="504" y="210" width="76" height="40" rx="4" fill="#1b2635" stroke="#ffb43c"/>
+    <text x="514" y="228" fill="#e6edf3">F7 12</text><text x="514" y="244" fill="#8b98a9" font-size="10">tester, ECU</text>
+    <rect x="584" y="210" width="76" height="40" rx="4" fill="#1b2635" stroke="#ffb43c"/>
+    <text x="594" y="228" fill="#e6edf3">1A 80</text><text x="594" y="244" fill="#8b98a9" font-size="10">KWP service</text>
+  </g>
+  <text x="680" y="234" fill="#8b98a9" font-size="12">Reply: OpType 0C, payload [ECU, tester, 5A 80 ...]</text>
+
+  <rect x="24" y="284" width="912" height="112" rx="10" fill="#131b26" stroke="#2c3a4d"/>
+  <text x="40" y="310" fill="#e6edf3" font-weight="600">Car results (E90, 2026-12-20)</text>
+  <text x="40" y="334" fill="#8b98a9" font-size="13">Tester F4: JBE, CAS, KOMBI answer (30 to 160 ms). DDE, EGS, DSC stay silent.</text>
+  <text x="40" y="354" fill="#8b98a9" font-size="13">Testers F7 and FA: the DDE answers 1A 80 in about 100 ms and refuses 22 F1 50 with NRC 12 (it speaks KWP, not UDS).</text>
+  <text x="40" y="374" fill="#8b98a9" font-size="13">Testers EF, EE, EC, DF: nothing answers, not even the JBE.</text>
+</svg>
