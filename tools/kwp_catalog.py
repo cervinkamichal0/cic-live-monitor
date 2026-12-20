@@ -32,6 +32,34 @@ SIGNALS = [
 ]
 N = 16  # payload bytes offered by the bench
 
+# Signals with no STATUS_ job: read MESSWERTETAB (label, ID for 2C 10, type,
+# MUL/DIV/ADD) directly. Layout `2C 10 <id>` -> `6C 10 <value BE>` is the one
+# the oracle proved for every STATUS_ job above (checked again in main()).
+TABLE_SIGNALS = [
+    (5, 'ActMod_trq'), (11, 'InjCtl_qCurr'), (15, 'PFltLd_mSot'), (16, 'PFltLd_mAshOilEG'),
+    (19, 'APP_rFlt_mp'), *[(20 + i, 'FBC_qDvtCylPhys_01_' + str(i)) for i in range(6)],
+]
+WIDTH = {'unsigned char': (1, 0), 'unsigned int': (2, 0), 'unsigned long': (4, 0),
+         'signed char': (1, 1), 'signed int': (2, 1), 'signed long': (4, 1)}
+
+
+def messwerte(prg):
+    import struct
+    raw = Path(prg).read_bytes(); data = bytes(b ^ 0xf7 for b in raw)
+    off = struct.unpack_from('<I', raw, 0x84)[0]
+    count = struct.unpack_from('<I', data, off)[0]
+    for i in range(count):
+        row = off + 4 + i * 80
+        if data[row:row + 64].split(b'\0')[0] != b'MESSWERTETAB':
+            continue
+        pos, _, cols, rows = struct.unpack_from('<4I', data, row + 64)
+        cells = []
+        for _ in range((rows + 1) * cols):
+            end = data.index(0, pos); cells.append(data[pos:end].decode('cp1252')); pos = end + 1
+        head = cells[:cols]
+        return {r['LABEL']: r for r in (dict(zip(head, cells[k:k + cols])) for k in range(cols, len(cells), cols))}
+    raise ValueError('Missing MESSWERTETAB')
+
 
 def run(prg, job, payload):
     env = dict(os.environ, BENCH_GENERIC='1')
@@ -139,6 +167,27 @@ def main():
                          f'{m["scale"] * unit:.15g} {round(m["add"] * unit, 9):.15g}')
         report.append({'signal': sig, 'job': job, 'result': name, 'request': req, **m})
         print(sig, job, req, m)
+    tab = messwerte(prg)
+    by_id = {int(r['ID'], 16): r for r in tab.values()}
+    for item in report:  # the table must agree with what the oracle derived
+        if item['kind'] != 'value' or not item['request'][4:] or len(item['request']) != 8:
+            continue
+        r = by_id.get(int(item['request'][4:8], 16))
+        if r:
+            mul = float(r['MUL']) / (1 if r['DIV'] == '-' else float(r['DIV']))
+            if not (math.isclose(mul, item['scale'], rel_tol=1e-4) and math.isclose(float(r['ADD']), item['add'], abs_tol=1e-3)):
+                raise ValueError(('table disagrees with oracle', item['job'], r['LABEL']))
+    for sig, label in TABLE_SIGNALS:
+        r = tab[label]
+        width, signed = WIDTH[r['DATENTYP']]
+        mul = float(r['MUL']) / (1 if r['DIV'] == '-' else float(r['DIV']))
+        req = '2C10' + '%04X' % int(r['ID'], 16)
+        idx = len(jobs); jobs[label] = idx
+        lines.append(f'job {idx} MESSWERT_{label} {req} 6C10')
+        lines.append(f'value {sig} {idx} 2 {width} 0 {signed} {mul:.15g} {float(r["ADD"]):.15g}')
+        report.append({'signal': sig, 'job': 'MESSWERTETAB', 'result': label, 'request': req,
+                       'kind': 'value', 'scale': mul, 'add': float(r['ADD']), 'width': width})
+        print(sig, label, req, r['DATENTYP'], mul, r['ADD'], r['EINHEIT'])
     lines.append('dtc 1802FFFF 5802')
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text('\n'.join(lines) + '\n')
