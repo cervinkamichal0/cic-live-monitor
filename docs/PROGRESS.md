@@ -1,5 +1,12 @@
 # Ejecución — docs/PLAN.md
 
+## N57 0.3.3: LVGL estático en el renderer (fondo blanco)
+
+La demo LVGL de CFW se ve bien en el coche y lleva LVGL enlazado dentro;
+el N57 usaba `libcicfw-lvgl8.so.1` y salía todo blanco. `tools/build.py
+--static-lvgl <fuentes LVGL 8.3.11>` enlaza LVGL en `n57-render` (615 KB).
+Pendiente de coche.
+
 ## N57 0.3.2: arranque con capacidades tardías
 
 Coche 2026-12-20 (CFW 0.8.6): `init` llega con `caps=0` y las capacidades

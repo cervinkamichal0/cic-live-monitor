@@ -165,6 +165,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--host-test',action='store_true')
     p.add_argument('--sh4',action='store_true');p.add_argument('--dev',action='store_true')
     p.add_argument('--sdk',default=os.environ.get('CFW_SDK_DIR'))
+    p.add_argument('--static-lvgl',type=Path,help='LVGL 8.3.11 source tree: link LVGL into n57-render '
+                   '(the shared libcicfw-lvgl8 renders white in the car; the static CFW demo does not)')
     args=p.parse_args()
     if not args.sdk:p.error('Set CFW_SDK_DIR or --sdk')
     sdk,sdk_info=sdk_check(args.sdk,args.dev,'sh4' if args.sh4 else ('windows' if os.name=='nt' else 'linux'))
@@ -184,14 +186,24 @@ def main():
         storage=c.compile(ROOT/'src/storage.c',common)
         control=c.compile(ROOT/'src/control.c',common)
         runtime=c.compile(ROOT/'src/renderer.c',[*flags,*common])
-        binaries={'n57-render':c.link('n57-render',[*objs,core,control,ipc,storage,runtime],[*lvgl,'-lm','-lsocket']),
+        render_objs=[*objs,core,control,ipc,storage,runtime];render_libs=[*lvgl,'-lm','-lsocket']
+        if args.static_lvgl:
+            src=args.static_lvgl.resolve()
+            lflags=['-std=gnu99','-Os','-DLV_CONF_INCLUDE_SIMPLE','-I'+str(sdk/'include'),'-I'+str(src)]
+            sources=sorted((src/'src').rglob('*.c'))
+            print('static LVGL:',len(sources),'sources',flush=True)
+            contract=c.out/'lvgl_contract.c'
+            contract.write_text('#include "cicfw/lvgl.h"\nconst char *cicfw_lvgl_contract(void){return CICFW_LVGL_CONTRACT;}\n')
+            render_objs+=[c.compile(f,lflags) for f in sources]+[c.compile(contract,lflags)]
+            render_libs=['-lm','-lsocket']
+        binaries={'n57-render':c.link('n57-render',render_objs,render_libs),
                   'n57-restore':c.link('n57-restore',[c.compile(ROOT/'src/restore.c',common)]),
                   'n57-collect':c.link('n57-collect',[core,control,ipc,storage,profile,transport,moip,c.compile(ROOT/'src/collector.c',common)],['-lm','-lsocket']),
                   'n57-probe':c.link('n57-probe',[core,profile,transport,moip,c.compile(ROOT/'tools/probe.c',common)],['-lm','-lsocket'])}
         module=c.compile(ROOT/'src/module.c',[*common,'-fPIC'])
         binaries['n57_monitor.so']=c.link('n57_monitor.so',[module,ipc,core],['-shared','-Wl,-z,defs','-lsocket','-lm'])
         from verify_package import verify_renderer_link
-        verify_renderer_link(binaries['n57-render'].read_bytes(),LOCK['lvgl']['soname'])
+        if not args.static_lvgl:verify_renderer_link(binaries['n57-render'].read_bytes(),LOCK['lvgl']['soname'])
         if not args.dev:package(binaries,sdk,sdk_info)
         else:print('Development SH4 build only; no release package with unlocked SDK')
     else:p.error('Choose --host-test or --sh4')
