@@ -268,6 +268,10 @@ int main(int argc,char **argv)
   int loaded;
   snprintf(path,sizeof path,"%s/%s",probe_only?argv[3]:argv[2],probe_only?"n57-d73-ident.profile":"dde.profile");
   loaded=n57_profile_load(path,&profile,status,sizeof status)==0;
+  if(!loaded && !probe_only){ /* also accept the private profile shipped in the app folder */
+   snprintf(path,sizeof path,"%s/dde.profile",argv[3]);
+   loaded=n57_profile_load(path,&profile,status,sizeof status)==0;
+  }
   valid_profile=loaded && (probe_only || profile.verified);
   fprintf(stderr,"[collector %lu] profile gate: %s\n",(unsigned long)n57_now(),
           !loaded?status:(valid_profile?"accepted":"loaded but unverified"));
