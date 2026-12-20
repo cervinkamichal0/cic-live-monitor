@@ -95,3 +95,12 @@ deploys to a USB stick or the car.
 This repository follows [AGENTS.md](AGENTS.md): CFW is a hard dependency and is not modified from
 here, no firmware, PRG, keys or personal data go into Git, and no diagnostic request is sent without
 an explicit read-only profile.
+
+## License
+
+The original software is available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+You may use, modify and share it for noncommercial purposes under those terms.
+For commercial use, including sales, paid installations and bundling with a paid product
+or service, contact [josemalm32](https://github.com/josemalm32) for a separate license.
+
+See [NOTICE.md](NOTICE.md) for the required attribution and third-party terms.
