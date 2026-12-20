@@ -6,6 +6,7 @@ validation: see [validation](validation.md).
 ## 0.3.10: read only what is on screen
 - The collector reads only the signals on screen (page cards, chart favorites, alert limits and derived inputs); it
   reads everything only while the CSV log is on. New `N57/1 PAGE <page> <mask>` message and `n57_needed()`.
+- SDK pin moved to `398716a` (CFW 0.8.8 runtime plus the diag library changes); LVGL contract and SDK headers unchanged.
 
 ## 0.3.9: production package
 - LVGL is linked statically into `n57-render`; shared LVGL/UI dependencies are rejected by the verifier.
