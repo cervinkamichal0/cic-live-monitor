@@ -60,6 +60,9 @@ int n57_decode(const N57Read *r,const unsigned char *bytes,unsigned size,double 
 int n57_hex(const char *s,unsigned char *out,unsigned cap);
 /* Session is owned by one collector thread. Init once, close on every exit.
  * 4 = gateway NACK. Negative/I/O, timeout and NACK invalidate the connection. */
+/* Single localhost connection. No application write, no persistent session. */
+enum { N57_MOIP_FAILED=-1, N57_MOIP_QUIET, N57_MOIP_DATA, N57_MOIP_EOF, N57_MOIP_READ_ERROR };
+int n57_moip_check(void);
 void n57_session_init(N57Session *s);
 int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester);
 /* Local HSFZ carrier to Tester Assistant F0; target is the inner ECU. Only
@@ -71,6 +74,10 @@ int n57_session_open_tas(N57Session *s,unsigned port,unsigned target,unsigned te
  * session intact; success closes the previous session and retains timeouts. */
 int n57_session_attach(N57Session *s,const N57TransportOps *ops,void *context,unsigned target,unsigned tester);
 void n57_session_close(N57Session *s);
+/* MOIP (127.0.0.1:10200) as model 06/<tester>; F7 reaches the DDE in the
+ * E90 (car 2026-12-20). Raw KWP/UDS frames, read-only guard still applies. */
+extern unsigned n57_moip_port;
+int n57_session_open_moip(N57Session *s,unsigned target,unsigned tester);
 /* Optional wire trace (car diagnosis): what = "tx", "rx", or a reason. */
 extern void (*n57_diag_trace)(const char *what,const unsigned char *bytes,unsigned size);
 int n57_session_query(N57Session *s,const unsigned char *req,unsigned size,

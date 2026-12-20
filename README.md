@@ -230,3 +230,17 @@ python tools/diag_catalog.py --prg C:/ruta/privada/d73n57a0.prg
 
 El catálogo, comparación nativa y desensamblado quedan en `private/diagnosis/`.
 Ver [perfiles y validación](docs/DATA_AND_VALIDATION.md) antes de usarlo en coche.
+
+Captura pasiva ordenada de MOST y TDA en [tools/tda-passive](tools/tda-passive/README.md). Pendiente de prueba en CIC.
+
+### Captura TDA desde iDrive en 0.2.15
+
+Con el coche parado y el registro de CFW activado, elegir **Prueba IPC / V850: CH3 y TDA pasivo**. Esperar al resumen, salir y repetir tras actividad normal de TeleServices en el mismo arranque. Guardar PLUGIN.LOG y el slog original de esa sesión. Buscar las líneas [tda] en el log del plugin. Cada captura conserva hasta 32 eventos recientes con el número de línea local y sin texto libre. Una captura parcial o vacía no descarta el servicio. La opción de identificación TAS usa otra vía. Ver [estado de diagnosis](docs/ESTADO_DIAGNOSIS_E90.md).
+
+En **0.2.16** la misma opción pasiva añade al log la línea [tda] MOIP historical. La pantalla muestra el número de trazas históricas de escucha y socket. Cero es inconcluyente. La traza de carga puede coexistir con un error. No hay conexión del plugin con MOST sobre IP.
+
+## 0.2.17 · Prueba explícita de transporte local
+
+La opción **Prueba MOIP / TCP local (sin envio)** realiza una única conexión de bucle local al servicio candidato de Second. Elegirla con el coche parado, el registro CFW activo y sin otra sesión de diagnosis. Esperar al resultado y volver con Atrás. No se ejecuta al instalar ni al seleccionar la captura pasiva. Aunque no escribe datos de aplicación, el servidor puede registrar la conexión y reservar temporalmente un cliente.
+
+Guardar PLUGIN.LOG del mismo arranque y el slog si está disponible. Buscar [moip]. Un resultado positivo de TCP solo acredita que hubo un oyente local. Para atribuirlo a BMW hay que contrastarlo con el servicio de ese arranque. No hay petición MOST, TAS ni DDE. La prueba IPC / V850 sigue disponible por separado.

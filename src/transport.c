@@ -92,7 +92,7 @@ int n57_session_attach(N57Session *s,const N57TransportOps *ops,void *context,un
  n57_session_close(s);s->ops=ops;s->context=context;
  s->target=target;s->tester=tester;s->assistant=0;s->opened=1;return 0;
 }
-int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester)
+static int local_tcp_open(N57Session *s,unsigned port)
 {
  N57Socket sock;struct sockaddr_in a;int err=0;
 #ifdef _WIN32
@@ -101,9 +101,7 @@ int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester
  socklen_t optlen=sizeof err;
 #endif
  n57_session_close(s);
- if(!port || port>65535 || !target || target>255 || !tester || tester>255 || target==tester){
-  TRACE("invalid HSFZ connection parameters",0,0);return -1;
- }
+
 #ifdef _WIN32
  if(WSAStartup(MAKEWORD(2,2),&ws))return -1;
 #endif
@@ -115,7 +113,10 @@ int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester
 #endif
   return -1;
  }
- s->socket=(uintptr_t)sock;s->opened=1;s->target=target;s->tester=tester;s->assistant=0;
+ s->socket=(uintptr_t)sock;s->opened=1;
+#ifndef _WIN32
+ if(sock>=FD_SETSIZE){TRACE("socket outside select range",0,0);goto fail;}
+#endif
  if(nonblocking(sock)){trace_error("set nonblocking",socket_error());goto fail;}
  memset(&a,0,sizeof a);a.sin_family=AF_INET;a.sin_port=htons((unsigned short)port);
  a.sin_addr.s_addr=htonl(0x7f000001UL);
@@ -131,6 +132,34 @@ int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester
  TRACE("connected",0,0);
  return 0;
 fail:n57_session_close(s);return -1;
+}
+int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester)
+{
+ if(!port || port>65535 || !target || target>255 || !tester || tester>255 || target==tester){
+  n57_session_close(s);TRACE("invalid HSFZ connection parameters",0,0);return -1;
+ }
+ if(local_tcp_open(s,port))return -1;
+ s->target=target;s->tester=tester;s->assistant=0;
+ return 0;
+}
+int n57_moip_check(void)
+{
+ N57Session probe;N57Socket sock;int r,result;char greeting[1024];
+ n57_session_init(&probe);
+ probe.response_ms=750;
+ /* Second's default service configuration. No fallback to HSFZ or other endpoints. */
+ if(local_tcp_open(&probe,0x27d8))return N57_MOIP_FAILED;
+ sock=(N57Socket)probe.socket;
+ r=wait_socket(sock,0,clock_ms()+400u);
+ if(r==0)result=N57_MOIP_QUIET;
+ else if(r<0){trace_error("MOIP wait",socket_error());result=N57_MOIP_READ_ERROR;}
+ else{
+  r=recv(sock,greeting,sizeof greeting,0);
+  if(r<0){trace_error("MOIP read",socket_error());result=N57_MOIP_READ_ERROR;}
+  else result=r?N57_MOIP_DATA:N57_MOIP_EOF;
+ }
+ n57_session_close(&probe);
+ return result;
 }
 int n57_session_open_tas(N57Session *s,unsigned port,unsigned target,unsigned tester)
 {

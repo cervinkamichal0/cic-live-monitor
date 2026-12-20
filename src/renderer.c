@@ -89,7 +89,7 @@ int main(int argc,char **argv)
  if(argc==2 && !strcmp(argv[1],"--check-lvgl"))return 0;
  if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 ||
    (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify") &&
-    strcmp(argv[4],"--gfx-reference") && strcmp(argv[4],"--ioc-check") && strcmp(argv[4],"--ioc-link")))return 64;
+    strcmp(argv[4],"--gfx-reference") && strcmp(argv[4],"--ioc-check") && strcmp(argv[4],"--ioc-link") && strcmp(argv[4],"--moip-check")))return 64;
  reference=!strcmp(argv[4],"--gfx-reference");
  parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;
  if((unsigned long)getppid()!=parent)return 1;
@@ -119,7 +119,7 @@ int main(int argc,char **argv)
   ui_ready=1;frame.report_frame=argv[4];
  }
  n57_init(&model,reference || !strcmp(argv[4],"--demo"));n57_settings_load(settings,&model);
- model.ioc_check=!strcmp(argv[4],"--ioc-link")?2:!strcmp(argv[4],"--ioc-check");
+ model.ioc_check=!strcmp(argv[4],"--moip-check")?3:!strcmp(argv[4],"--ioc-link")?2:!strcmp(argv[4],"--ioc-check");
  if(model.ioc_check || !strcmp(argv[4],"--identify"))model.page=N57_DIAG_PAGE;
  last=paint=alive=n57_now();n57_ipc_send(fd,super,"N57/1 READY");result=0;
  while(!stopped && !frame.error && (unsigned long)getppid()==parent){

@@ -26,8 +26,11 @@ static void stop(int s){(void)s;stopped=1;}
 #include <sys/wait.h>
 #include "n57/link_check.h"
 extern char **environ;
-static int root_channels(void)
+#include "n57/tda_check.h"
+static int observe(N57Tda *tda)
 {
+ char *slog_args[]={"sloginfo",NULL};
+ size_t total=0;
  char *args[]={"pidin","-p","CicHighEceUsaRoot","fds",NULL};
  int fds[2],map[3],status=0,done=0,eof=0;
  pid_t pid;
@@ -37,14 +40,19 @@ static int root_channels(void)
  if(pipe(fds)<0){perror("[ioc-link] pipe");return -1;}
  if(fcntl(fds[0],F_SETFL,O_NONBLOCK)<0){perror("[ioc-link] fcntl");close(fds[0]);close(fds[1]);return -1;}
  map[0]=0;map[1]=fds[1];map[2]=2;
- pid=spawn("/usr/bin/pidin",3,map,NULL,args,environ);
- if(pid<0)perror("[ioc-link] pidin spawn");
+ pid=spawn(tda?"/bin/sloginfo":"/usr/bin/pidin",3,map,NULL,tda?slog_args:args,environ);
+ if(pid<0)perror(tda?"[tda] sloginfo spawn":"[ioc-link] pidin spawn");
  close(fds[1]);
  if(pid<0){close(fds[0]);return -1;}
  start=n57_now();
  while(!stopped && (uint32_t)(n57_now()-start)<1200u && used<sizeof buf-1){
   ssize_t n=read(fds[0],buf+used,sizeof buf-1-used);
-  if(n>0){used+=(size_t)n;continue;}
+  if(n>0){
+   total+=(size_t)n;
+   if(tda){tda_feed(tda,buf,(size_t)n);if(total>=2097152u)break;}
+   else used+=(size_t)n;
+   continue;
+  }
   if(n==0)eof=1;
   else if(errno!=EAGAIN && errno!=EINTR)break;
   if(!done){
@@ -56,14 +64,43 @@ static int root_channels(void)
   n57_sleep(15);
  }
  close(fds[0]);
- fprintf(stderr,"[ioc-link] pidin done=%d eof=%d wait=%d bytes=%lu elapsed_ms=%lu stopped=%d\n",
-         done,eof,status,(unsigned long)used,(unsigned long)(n57_now()-start),(int)stopped);
+ fprintf(stderr,"[ioc-link] %s done=%d eof=%d wait=%d bytes=%lu elapsed_ms=%lu stopped=%d\n",
+         tda?"sloginfo":"pidin",done,eof,status,(unsigned long)total,(unsigned long)(n57_now()-start),(int)stopped);
  if(!done){kill(pid,SIGKILL);while(waitpid(pid,&status,0)<0 && errno==EINTR){}return -1;}
+ if(tda){
+  if(eof && (tda->used || tda->overflow))tda_feed(tda,"\n",1);
+  return eof && total && WIFEXITED(status) && WEXITSTATUS(status)==0?0:-1;
+ }
  buf[used]=0;
  if(!eof || !WIFEXITED(status) || WEXITSTATUS(status)!=0 || !strstr(buf,"CicHighEceUsaRoot"))return -1;
  return (int)n57_link_paths(buf);
 }
+static int root_channels(void){return observe(NULL);}
+static void tda_check(char *identity,size_t capacity)
+{
+ unsigned char coding[80];
+ N57Tda t;
+ int fd,rc;
+ ssize_t n=-1;
+ const char *group;
+ memset(&t,0,sizeof t);
+ fd=open("/dev/eeprom/Coding/Cod_Master/Telefon_Telematik_Online",O_RDONLY|O_NONBLOCK);
+ if(fd>=0){n=read(fd,coding,sizeof coding);if(n<0)perror("[tda] read");close(fd);}
+ else perror("[tda] open");
+ group=tda_group(coding,n==80?80:0);
+ fprintf(stderr,"[tda] bytes=%ld group=%d functional=%s physical=registry-dependent\n",
+         (long)n,n==80?(int)(coding[0x22]&15):-1,group);
+ rc=observe(&t);
+ tda_report(&t,stderr);
+ if(t.skipped)rc=-1;
+ fprintf(stderr,"[tda] historical scan=%s F0(up/down)=%u/%u F2(up/down)=%u/%u F0(plain/tas)=%u/%u F2(plain/tas)=%u/%u target12=%u\n",
+         rc?"partial-or-unavailable":"complete",t.connected[0],t.disconnected[0],t.connected[1],t.disconnected[1],
+         t.selected[0][0],t.selected[0][1],t.selected[1][0],t.selected[1][1],t.response12);
+ snprintf(identity,capacity,"TDA %s / historial F0:%u F2:%u MOIP trazas:%u%s",group,t.connected[0],t.connected[1],
+          t.moip[MOIP_LISTEN]+t.moip[MOIP_SOCKET],rc?" (parcial)":"");
+}
 #else
+static void tda_check(char *s,size_t n){(void)s;(void)n;}
 static int root_channels(void){return -1;}
 #endif
 static const char *link_node(const char *path)
@@ -115,6 +152,14 @@ static void diag_result(const char *operation,int rc,const N57Response *r)
 static int identify(N57Session *s,const N57Profile *p,N57Response *r)
 {
  static const unsigned char req[]={0x22,0xf1,0x50},pre[]={0x62,0xf1,0x50};
+ static const unsigned char kreq[]={0x1a,0x80},kpre[]={0x5a,0x80};
+ if(p->version==3){ /* KWP DDE over MOIP 06/<tester> (F7 reaches PT-CAN). */
+  fprintf(stderr,"[collector %lu] identify via MOIP 06/%02X KWP 1A80 DDE=%02X\n",
+          (unsigned long)n57_now(),p->tester,p->target);
+  memset(r,0,sizeof *r);
+  if(!s->opened && n57_session_open_moip(s,p->target,p->tester))return -1;
+  return n57_session_query(s,kreq,2,kpre,2,r);
+ }
  fprintf(stderr,"[collector %lu] identify via HSFZ localhost:6801 TAS=F0 DDE=%02X tester=%02X\n",
          (unsigned long)n57_now(),p->target,p->tester);
  memset(r,0,sizeof *r);
@@ -158,6 +203,16 @@ static void read_dtc(N57Session *s,N57Model *m,int probe,int verified,int ready,
  {
   int r=n57_session_query(s,p->dtc.request,p->dtc.size,p->dtc.prefix,p->dtc.prefix_size,&response);
   diag_result("DTC",r,&response);
+  if(p->version==3){ /* KWP 58 NN {code16 status}*NN */
+   unsigned n=response.size>=2?response.bytes[1]:0;
+   if(r || response.size<2 || response.size!=2u+3u*n){strcpy(m->dtc[0],"Lectura no disponible / respuesta rechazada");return;}
+   m->dtc_count=0;
+   for(pos=2;pos+2<response.size && m->dtc_count<8;pos+=3)
+    snprintf(m->dtc[m->dtc_count++],64,"DTC %02X%02X / estado %02X",response.bytes[pos],response.bytes[pos+1],response.bytes[pos+2]);
+   fprintf(stderr,"[collector %lu] DTC records=%u\n",(unsigned long)n57_now(),n);
+   if(!m->dtc_count){strcpy(m->dtc[0],"Sin codigos devueltos por la DDE");m->dtc_count=1;}
+   return;
+  }
   if(!r && (response.size<3 || (response.size-3u)%4u))trace("DTC payload has invalid record length",0,0);
   if(r || response.size<3 || (response.size-3u)%4u){strcpy(m->dtc[0],"Lectura no disponible / respuesta rechazada");return;}
  }
@@ -178,10 +233,10 @@ int main(int argc,char **argv)
  unsigned long parent;char *end;
  if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 || strlen(argv[3])>380 ||
    (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify") &&
-    strcmp(argv[4],"--ioc-check") && strcmp(argv[4],"--ioc-link")))return 64;
+    strcmp(argv[4],"--ioc-check") && strcmp(argv[4],"--ioc-link") && strcmp(argv[4],"--moip-check")))return 64;
  parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;
  demo=!strcmp(argv[4],"--demo");probe_only=!strcmp(argv[4],"--identify");
- ioc_check=!strcmp(argv[4],"--ioc-link")?2:!strcmp(argv[4],"--ioc-check");
+ ioc_check=!strcmp(argv[4],"--moip-check")?3:!strcmp(argv[4],"--ioc-link")?2:!strcmp(argv[4],"--ioc-check");
  n57_init(&m,demo);memset(&log,0,sizeof log);memset(due,0,sizeof due);memset(&profile,0,sizeof profile);memset(&control,0,sizeof control);
  n57_session_init(&diag);
  strcpy(status,demo?"DEMO - sin conexion al vehiculo":"Falta perfil DDE verificado");
@@ -190,11 +245,25 @@ int main(int argc,char **argv)
  snprintf(ui,sizeof ui,"%s/ui",argv[1]);snprintf(ctl,sizeof ctl,"%s/ctl",argv[1]);
  snprintf(logdir,sizeof logdir,"%s/logs",argv[2]);fd=n57_ipc_open(ctl);
  if(fd<0){perror("collector: abrir IPC");return 1;}
- if(ioc_check==2){
+ if(ioc_check==3){
+  int result;
+  uint32_t started=n57_now();
+  n57_diag_trace=trace;
+  result=n57_moip_check();
+  n57_diag_trace=NULL;
+  strcpy(identity,result==N57_MOIP_FAILED?"Sin conexion TCP local":"TCP local conectado y cerrado");
+  strcpy(status,result==N57_MOIP_FAILED?"Servicio local sin confirmar":
+                result==N57_MOIP_DATA?"Datos recibidos / protocolo sin confirmar":
+                result==N57_MOIP_EOF?"El servidor cerro la conexion":
+                result==N57_MOIP_QUIET?"Sin datos espontaneos en 400 ms":"Error de lectura tras conectar");
+  fprintf(stderr,"[moip] tcp_connected=%u result=%d elapsed_ms=%lu app_tx=0 protocol_unverified=1\n",
+          (unsigned)(result!=N57_MOIP_FAILED),result,(unsigned long)(n57_now()-started));
+ }else if(ioc_check==2){
   check_link(identity,status);
  }else if(ioc_check){
   strcpy(identity,"/dev/ipc/ioc/ch3");
   check_ioc(status,sizeof status);
+  tda_check(identity,sizeof identity);
  }else if(!demo){
   int loaded;
   snprintf(path,sizeof path,"%s/%s",probe_only?argv[3]:argv[2],probe_only?"n57-d73-ident.profile":"dde.profile");

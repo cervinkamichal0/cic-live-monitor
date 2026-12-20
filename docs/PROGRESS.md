@@ -1,5 +1,13 @@
 # Ejecución — docs/PLAN.md
 
+> [Estado de la diagnosis E90 a 14/12/2026](ESTADO_DIAGNOSIS_E90.md). Solo hay ACK HSFZ en el coche. Sin respuesta TAS/DDE ni CAN RAW demostrado. La 0.2.14 sigue en fuentes.
+
+## N57 0.2.13 y entrada BMW
+
+La versión 0.2.13 añade menu=VehicleInformation al descriptor native para la rama feature/native-hmi de CFW. El nuevo número permite actualizar desde 0.2.12. La versión de la traza de init procede de N57_VERSION y se contrasta durante el empaquetado. El recibo incluye el destino. Se conserva el SDK fijado y autostart=0. No hay cambios en la adquisición de datos respecto a la candidata anterior.
+
+Validar con python tools/verify_package.py out/n57-monitor-0.2.13-cfw.zip. Desde la raíz de la rama del framework se pueden generar los enlaces de laboratorio con python tools/build_routes_lab.py ../cic-n57-monitor/packaging/plugin.ini. Este comando genera un conjunto de prueba de un solo plugin y requiere aportar por separado la app instalada y sus dependencias. Para una imagen con más plugins pasar también sus descriptores. El paquete USB de N57 funciona con el menú estándar de CFW 0.8.5. Probar foco, retorno y renderizado en vehículo sigue pendiente.
+
 ## Conexión V850 — candidata 0.2.12
 
 El sexto botón conserva las pruebas anteriores. El recolector consulta CH3 y
@@ -292,3 +300,17 @@ PRG privado sirve de referencia en PC y queda fuera del ZIP.
   sintético 10/10 PASS. Sin prueba en coche, nuevo build/paquete ni despliegue.
 - Se conservan los cambios locales previos. Esta continuación modifica solo
   documentación y añade evidencia/herramienta offline fuera del repositorio.
+
+Captura pasiva ordenada de MOST y TDA en [tools/tda-passive](../tools/tda-passive/README.md). Pendiente de prueba en CIC.
+
+### 0.2.15 · 14 de diciembre de 2026
+
+Localizado el origen XML de DUMM y la búsqueda por hilo del gestor en HmiMain. Captura pasiva ordenada en --ioc-check con selección F2 en mayúsculas y minúsculas, descarte de líneas inválidas y ventana de 32 eventos. Prueba C con entradas fragmentadas, privacidad y rotación. ZIP SH4 verificado con SDK 00ee0408. Sin conexión MOST del plugin ni prueba en QNX real. Ver ESTADO_DIAGNOSIS_E90.md.
+
+### 0.2.16 · 14 de diciembre de 2026
+
+Second confirma el evento lógico 11 y la creación dinámica del proxy. MoipServer es candidato sin validación en vehículo. Se separan cinco trazas pasivas y se incluye test_tda_check.c en el descubrimiento de pruebas host. 47 pruebas superadas y 11 omitidas. ZIP SH4 verificado, sin despliegue. Ver ESTADO_DIAGNOSIS_E90.md.
+
+### 0.2.17 · 14 de diciembre de 2026
+
+Prueba local de transporte MOIP por selección expresa. Reutiliza el establecimiento TCP sin activar la sesión de diagnosis. Cierra al primer bloque o al vencer el plazo. Desactivada al ocultar el módulo para evitar reintentos por foco. Comprobados servidor silencioso, rechazo, datos y cierre en PC. La integración con n57-collect en Linux aislado verificó el mensaje de UI, cero bytes de aplicación enviados, ausencia de reintento y de conexión a HSFZ. Paquete SH4 verificado sin despliegue. Pendiente de QNX y E90.

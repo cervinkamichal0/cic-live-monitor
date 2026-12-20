@@ -6,6 +6,7 @@
 const CicFwModuleV1 *cicfw_module_query(void);
 unsigned n57_test_queued(void);
 unsigned n57_test_generation(void);
+unsigned n57_test_mode(void);
 void n57_test_failure(void);
 static unsigned enters,leaves;static char message[128];
 static void refresh(void *p){(void)p;}
@@ -24,7 +25,12 @@ int main(void){
  memset(&h,0,sizeof h);h.abi_major=1;h.struct_size=sizeof h;
  h.refresh=refresh;h.enter_fullscreen=enter;h.leave_fullscreen=leave;h.set_message=msg;h.log=logmsg;
  h.dir="/tmp/n57-fixture";h.gfx_library="/mnt/hbdebug/cicfw/libcicfw-gfx.so";
- assert(m->init(&h,&self)==0);assert(m->rows(self,rows,8)==7);
+ assert(m->init(&h,&self)==0);assert(m->rows(self,rows,8)==8);
+ assert(strstr(rows[6],"MOIP"));
+ memset(rows,0,sizeof rows);assert(m->rows(self,rows,5)==5);
+ assert(m->rows(self,rows,7)==7 && !strstr(rows[6],"MOIP"));
+ m->select(self,6);assert(!enters && !n57_test_mode());
+ assert(m->rows(self,rows,8)==8);
  assert(strstr(rows[2],"TAS / HSFZ"));
  assert(strstr(rows[3],"Prueba de fondo"));
  assert(strstr(rows[5],"CH3 + CH4"));
@@ -58,5 +64,11 @@ int main(void){
  assert(m->init(&h,&self)==0);m->select(self,5);assert(enters==6);
  key.key=8;m->event(self,CICFW_MOD_EV_KEY,8,&key);assert(!n57_test_queued());
  key.key=2;m->event(self,CICFW_MOD_EV_KEY,2,&key);assert(leaves==5);m->shutdown(self);
+ assert(m->init(&h,&self)==0);m->select(self,6);assert(enters==7 && n57_test_mode()==7);
+ key.key=8;m->event(self,CICFW_MOD_EV_KEY,8,&key);assert(!n57_test_queued());
+ m->event(self,CICFW_MOD_EV_VISIBILITY,0,NULL);
+ m->event(self,CICFW_MOD_EV_VISIBILITY,1,NULL);assert(!n57_test_mode());
+ m->select(self,6);key.key=2;m->event(self,CICFW_MOD_EV_KEY,2,&key);
+ assert(leaves==6 && !n57_test_mode());m->shutdown(self);
  puts("module: dependency, detail/back, queue saturation, focus epoch, failed session OK");return 0;
 }

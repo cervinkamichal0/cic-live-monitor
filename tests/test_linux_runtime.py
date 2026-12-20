@@ -20,7 +20,7 @@ class RuntimeTests(unittest.TestCase):
         cls.temp=tempfile.TemporaryDirectory(prefix='n57-integration-')
         cls.out=Path(cls.temp.name)
         subprocess.run(['gcc','-std=gnu99','-D_POSIX_C_SOURCE=200809L','-I'+str(ROOT/'include'),
-                        *[str(ROOT/'src'/s) for s in ('core.c','control.c','ipc.c','profile.c','transport.c','storage.c','collector.c')],
+                        *[str(ROOT/'src'/s) for s in ('core.c','control.c','ipc.c','profile.c','transport.c','moip.c','storage.c','collector.c')],
                         '-lm','-o',str(cls.out/'n57-collect')],check=True)
         sdk=Path(os.environ.get('CFW_SDK_DIR','/cfw'))
         subprocess.run(['gcc','-std=gnu99','-D_POSIX_C_SOURCE=200809L','-I'+str(ROOT/'include'),
@@ -215,6 +215,35 @@ while True:
         session=Path((binary/'session.txt').read_text())
         self.assertEqual(session.parent,data)
         self.assertFalse(session.exists(),'private IPC directory not removed on shutdown')
+
+    def test_moip_session(self):
+        session=self.out/'moip';session.mkdir()
+        with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as ui, socket.socket() as server, socket.socket() as hsfz:
+            ui.bind(str(session/'ui'));ui.settimeout(2)
+            for listener,port in [(server,10200),(hsfz,6801)]:
+                listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+                listener.bind(('127.0.0.1',port));listener.listen(2);listener.settimeout(2)
+            args=[str(self.out/'n57-collect'),str(session),str(session),str(session),'--moip-check',str(os.getpid())]
+            with subprocess.Popen(args,stderr=subprocess.PIPE) as process:
+                try:
+                    conn,_=server.accept()
+                    with conn:
+                        conn.settimeout(2)
+                        conn.sendall(b'fixture')
+                        self.assertEqual(conn.recv(1),b'')
+                    ui.sendto(b'N57/1 C 1 DTC',str(session/'ctl'))
+                    packets=[ui.recv(256) for _ in range(64)]
+                    self.assertIn(b'N57/1 I TCP local conectado y cerrado',packets)
+                    self.assertIn(b'N57/1 T Datos recibidos / protocolo sin confirmar',packets)
+                    for listener in (server,hsfz):
+                        listener.settimeout(.2)
+                        with self.assertRaises(socket.timeout):listener.accept()
+                finally:
+                    process.terminate()
+                    log=process.communicate(timeout=3)[1]
+                self.assertEqual(log.count(b'[moip] tcp_connected=1'),1)
+                self.assertIn(b'app_tx=0',log)
+                self.assertNotIn(b'fixture',log)
 
     def test_identification_mode_never_reads_dtc(self):
         from test_jobs import receive,frame

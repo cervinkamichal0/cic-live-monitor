@@ -19,7 +19,7 @@
 typedef struct {
  const CicFwHostV1 *host;
  N57Model nav;
- unsigned active,desired,visible,running,serial,head,count,generation;
+ unsigned actions,active,desired,visible,running,serial,head,count,generation;
  char dir[384],data[384],gfx[384],status[96],queue[32][96];
  void (*leave_async)(void *);void *host_ctx;
  int (*spawn_logged)(void *,const char *,char *const[]);
@@ -45,6 +45,7 @@ static void failure(const char *message)
 }
 #ifdef N57_MODULE_TEST
 unsigned n57_test_queued(void){return g.count;}
+unsigned n57_test_mode(void){return g.desired;}
 unsigned n57_test_generation(void){return g.generation;}
 void n57_test_failure(void){failure("Servicio detenido");}
 #endif
@@ -100,7 +101,7 @@ static void *worker(void *unused)
     failure("Actualizar CFW: falta LVGL compartido");continue;
    }
 #endif
-   static char *const args[]={NULL,"--demo","--real","--identify","--demo","--ioc-check","--ioc-link"};
+   static char *const args[]={NULL,"--demo","--real","--identify","--demo","--ioc-check","--ioc-link","--moip-check"};
    char *arg=args[desired];
    unsigned attempt;
    pthread_mutex_lock(&mutex);
@@ -194,7 +195,7 @@ static int init(const CicFwHostV1 *host,void **self)
  if(available(host)){strcpy(g.data,host->data_dir);g.leave_async=host->request_leave_fullscreen;g.host_ctx=host->ctx;g.spawn_logged=host->spawn_logged;}
 #endif
  strcpy(g.status,available(host)?"Listo / DDE pendiente de verificar":"Requiere capacidades de CFW 4");
- {char note[96];snprintf(note,sizeof note,"init N57 0.2.12 available=%d caps=%lu host_size=%lu",available(host),
+ {char note[96];snprintf(note,sizeof note,"init N57 " N57_VERSION " available=%d caps=%lu host_size=%lu",available(host),
   host->struct_size>=offsetof(CicFwHostV1,capabilities)+sizeof(host->capabilities)?(unsigned long)host->capabilities:0UL,
   (unsigned long)host->struct_size);trace_locked(note);}
  n57_init(&g.nav,0);*self=&g;
@@ -214,18 +215,26 @@ static void shutdown_module(void *self)
 }
 static int rows(void *self,char out[][CICFW_ROW_MAX],int max)
 {
+ int actions=max>7?7:max-1;
  (void)self;if(max<5)return 0;
  strcpy(out[0],"Abrir instrumentos (perfil DDE verificado)");
  strcpy(out[1],"Demostracion (sin diagnosis)");strcpy(out[2],"Prueba TAS / HSFZ: identificar DDE");
  strcpy(out[3],"Prueba de fondo (sin diagnosis)");
- if(max>6)strcpy(out[5],"Conexion V850: CH3 + CH4 (pasiva)");
- if(max>5)strcpy(out[4],"Prueba IPC / V850: comprobar canal 3");
- pthread_mutex_lock(&mutex);snprintf(out[max>6?6:max-1],CICFW_ROW_MAX,"%.63s",g.status);pthread_mutex_unlock(&mutex);
- return max>6?7:max;
+ if(actions>4)strcpy(out[4],"Prueba IPC / V850: CH3 y TDA pasivo");
+ if(actions>5)strcpy(out[5],"Conexion V850: CH3 + CH4 (pasiva)");
+ if(actions>6)strcpy(out[6],"Prueba MOIP / TCP local (sin envio)");
+ pthread_mutex_lock(&mutex);
+ g.actions=(unsigned)actions;
+ snprintf(out[actions],CICFW_ROW_MAX,"%.63s",g.status);
+ pthread_mutex_unlock(&mutex);
+ return actions+1;
 }
 static int select_row(void *self,int row)
 {
- (void)self;if(row<0 || row>5)return CICFW_SEL_STAY;
+ unsigned actions;
+ (void)self;
+ pthread_mutex_lock(&mutex);actions=g.actions;pthread_mutex_unlock(&mutex);
+ if(row<0 || row>6 || (actions && (unsigned)row>=actions))return CICFW_SEL_STAY;
  if(!available(g.host)){g.host->set_message(g.host->ctx,"Actualizar CFW: faltan graficos, teclas o foco");return CICFW_SEL_STAY;}
  pthread_mutex_lock(&mutex);g.desired=row==0?2u:(row==1?1u:(unsigned)row+1u);g.visible=1;
  {char note[96];snprintf(note,sizeof note,"select row=%d mode=%u",row,g.desired);trace_locked(note);}
@@ -249,6 +258,8 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
      (uint32_t)(n57_now()-g.select_ms)<1000u){trace_locked("visibility hidden ignored during startup");pthread_mutex_unlock(&mutex);return 1;}
 #endif
   g.visible=kind==CICFW_MOD_EV_VISIBILITY?id!=0:0;
+  /* A fresh local connection requires an explicit menu selection. */
+  if(!g.visible && g.desired==7)g.desired=0;
   if(!g.visible){++g.generation;g.head=g.count=0;n57_init(&g.nav,g.desired==1 || g.desired==4);if(g.desired==3)g.nav.page=N57_DIAG_PAGE;}
   pthread_mutex_unlock(&mutex);return 1;
  }
