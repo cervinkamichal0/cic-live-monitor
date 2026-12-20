@@ -16,7 +16,7 @@ No phone, laptop or cable is needed while driving.
 
 *Host renders of the real LVGL UI at 1280x480 with simulated DEMO data. They are not car readings.*
 
-## Status (0.3.9)
+## Status (0.3.10)
 
 | Area | State |
 |---|---|
@@ -75,7 +75,7 @@ that tester to PT-CAN. Reads use KWP2000: identification `1A 80`, live values `2
 | [Diagnosis](docs/diagnosis.md) | MOIP route, KWP jobs, profile format, generating a profile, DTC handling |
 | [Building](docs/building.md) | Host tests, SH4 build, packages, verification |
 | [Validation](docs/validation.md) | What was proven where, and what is still pending in the car |
-| [Changelog](docs/CHANGELOG.md) | Versions 0.2 to 0.3.9 |
+| [Changelog](docs/CHANGELOG.md) | Versions 0.2 to 0.3.10 |
 
 ## Build and test
 
@@ -84,7 +84,7 @@ $env:CFW_SDK_DIR = (Resolve-Path ../cic-plugin-framework/out/sdk).Path
 python -m unittest discover -s tests
 python tools/build.py --host-test
 python tools/build.py --sh4
-python tools/verify_package.py out/n57-monitor-0.3.9-cfw.zip
+python tools/verify_package.py out/n57-monitor-0.3.10-cfw.zip
 ```
 
 More options (private package, static LVGL source) in [building](docs/building.md). The build never

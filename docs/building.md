@@ -34,7 +34,7 @@ POSIX-only tests are skipped on Windows. A host run does not prove behaviour on 
 
 ```powershell
 python tools/build.py --sh4
-python tools/verify_package.py out/n57-monitor-0.3.9-cfw.zip
+python tools/verify_package.py out/n57-monitor-0.3.10-cfw.zip
 ```
 
 The ZIP holds the native adapter, `n57-collect`, `n57-render`, `n57-restore`, `plugin.ini`, the
@@ -52,7 +52,7 @@ profile:
 ```powershell
 python tools/dtc_catalog.py C:/EDIABAS/ECU/D73N57B0.prg private/diagnosis/dtc.h
 python tools/build.py --sh4 --private-profile private/diagnosis/dde.profile
-python tools/verify_package.py out/n57-monitor-0.3.9-private.zip
+python tools/verify_package.py out/n57-monitor-0.3.10-private.zip
 ```
 
 The private ZIP adds `dde.profile` and compiles the `D73N57B0` fault tables into the collector. Do not

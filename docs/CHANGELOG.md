@@ -3,7 +3,7 @@
 Versions are those of `N57_VERSION` in `include/n57/core.h`. An entry describes code changes, not car
 validation: see [validation](validation.md).
 
-## Unreleased
+## 0.3.10: read only what is on screen
 - The collector reads only the signals on screen (page cards, chart favorites, alert limits and derived inputs); it
   reads everything only while the CSV log is on. New `N57/1 PAGE <page> <mask>` message and `n57_needed()`.
 
