@@ -23,7 +23,7 @@ int main(int argc,char **argv){
  h->dir=argv[1];h->data_dir=argv[2];h->gfx_library="/test/fake-gfx.so";
  h->refresh=noop;h->enter_fullscreen=noop;h->leave_fullscreen=leave;h->set_message=message;h->log=message;h->request_leave_fullscreen=leave_async;
  h->spawn_logged=spawn_logged;
- assert(m->init(h,&self)==0);m->select(self,1);
+ assert(m->init(h,&self)==0);m->select(self,0);
  memset(&key,0,sizeof key);key.struct_size=sizeof key;key.key=8;key.steps=1;key.pressed=1;
  if(!strcmp(argv[3],"queue"))m->event(self,CICFW_MOD_EV_KEY,8,&key);
  n57_sleep(350);
@@ -38,9 +38,10 @@ int main(int argc,char **argv){
   key.key=2;m->event(self,CICFW_MOD_EV_KEY,2,&key);assert(!returned);
   m->event(self,CICFW_MOD_EV_KEY,2,&key);assert(returned==1);
  }else {n57_sleep(200);assert(async_returned==1);
-  if(!strcmp(argv[3],"incompatible")){
-   char rows[5][CICFW_ROW_MAX];assert(m->rows(self,rows,5)==5);
-   assert(strstr(rows[4],"LVGL incompatible"));
+  {
+   char rows[2][CICFW_ROW_MAX];assert(m->rows(self,rows,2)==2);
+   assert(!strcmp(rows[0],"Open N57 Monitor"));
+   assert(strstr(rows[1],"Renderer stopped"));
   }
  }
  m->shutdown(self);before=async_returned;free(h);n57_sleep(1200);assert(before==async_returned);

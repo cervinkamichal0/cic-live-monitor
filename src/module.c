@@ -5,9 +5,9 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
-#ifdef __QNXNTO__
-#include "cicfw/lvgl.h"
-#endif
+#include "language.h"
+#define N57_MENU_TEXT
+#include "text.h"
 #ifndef N57_MODULE_TEST
 #include "n57/ipc.h"
 #include <sys/stat.h>
@@ -19,7 +19,7 @@
 typedef struct {
  const CicFwHostV1 *host;
  N57Model nav;
- unsigned actions,active,desired,visible,running,serial,head,count,generation;
+ unsigned spanish,actions,active,desired,visible,running,serial,head,count,generation;
  char dir[384],data[384],gfx[384],status[96],queue[32][96];
  void (*leave_async)(void *);void *host_ctx;
  int (*spawn_logged)(void *,const char *,char *const[]);
@@ -78,7 +78,6 @@ static void *worker(void *unused)
   if(render>0)render_exited=waitpid(render,&render_status,WNOHANG)==render;
   if((mode && (mode!=desired || epoch!=generation || render<=0)) || render_exited){
    int unexpected=mode && mode==desired && epoch==generation;
-   int incompatible=render_exited && WIFEXITED(render_status) && WEXITSTATUS(render_status)==78;
    stop_child(render);stop_child(collect);render=collect=0;
    /* Only the CFW provider may reclaim a dead renderer's overlay. */
    snprintf(exe,sizeof exe,"%s/n57-restore",dir);
@@ -90,19 +89,13 @@ static void *worker(void *unused)
    if(owned){unlink(ui);unlink(ctl);rmdir(base);owned=0;}
    mode=0;ready=0;
    pthread_mutex_lock(&mutex);g.running=0;pthread_mutex_unlock(&mutex);
-   if(unexpected && active)failure(incompatible?"Actualizar CFW: LVGL incompatible":"Render detenido; volver a abrir");
+   if(unexpected && active)failure("Render detenido; volver a abrir");
    continue; /* Never restart from a stale desired snapshot. */
   }
   if(!active)break;
   if(!mode && desired){
    pthread_mutex_lock(&mutex);trace_locked("worker: starting session");pthread_mutex_unlock(&mutex);
-#ifdef __QNXNTO__
-   if(access(CICFW_LVGL_LIBRARY,R_OK)){
-    failure("Actualizar CFW: falta LVGL compartido");continue;
-   }
-#endif
-   static char *const args[]={NULL,"--demo","--real","--identify","--demo","--ioc-check","--ioc-link","--moip-check"};
-   char *arg=args[desired];
+   char *arg="--real";
    unsigned attempt;
    pthread_mutex_lock(&mutex);
    if(!g.active || !g.visible || g.desired!=desired || g.generation!=generation){pthread_mutex_unlock(&mutex);continue;}
@@ -128,7 +121,7 @@ static void *worker(void *unused)
    }
    if(fd>=0){
     char *collect_args[]={exe,base,data,dir,arg,parent,NULL};
-    char *render_args[]={exe,base,data,gfx,desired==4?"--gfx-reference":arg,parent,NULL};
+    char *render_args[]={exe,base,data,gfx,arg,parent,NULL};
     int collect_error,render_error;
     snprintf(parent,sizeof parent,"%ld",(long)getpid());
     snprintf(exe,sizeof exe,"%s/n57-collect",dir);collect=spawn_logged(log_ctx,exe,collect_args);
@@ -147,7 +140,13 @@ static void *worker(void *unused)
   if(mode && fd>=0){
    int n;
    while((n=n57_ipc_recv(fd,packet,sizeof packet))>0){
-    if(!strcmp(packet,"N57/1 READY") || !strcmp(packet,"N57/1 ALIVE")){heartbeat=n57_now();ready=1;}
+    if(!strcmp(packet,"N57/1 READY") || !strcmp(packet,"N57/1 ALIVE")){heartbeat=n57_now();ready=1;
+     pthread_mutex_lock(&mutex);
+     n57_ipc_send(fd,ui,g.spanish?"N57/1 LANG es":"N57/1 LANG en");
+     pthread_mutex_unlock(&mutex);}
+    else if(!strcmp(packet,"N57/1 OPEN") || !strcmp(packet,"N57/1 CLOSED")){
+     pthread_mutex_lock(&mutex);g.nav.opened_fault=!strcmp(packet,"N57/1 OPEN");pthread_mutex_unlock(&mutex);
+    }
     else if(!strcmp(packet,"N57/1 EXIT")){
      failure("Vista cerrada");
     }
@@ -224,10 +223,11 @@ static void shutdown_module(void *self)
 static int rows(void *self,char out[][CICFW_ROW_MAX],int max)
 {
  (void)self;if(max<2)return 0;
- strcpy(out[0],"Abrir N57 Monitor");
+ char text[128];
  pthread_mutex_lock(&mutex);
+ strcpy(out[0],display_text("Abrir N57 Monitor",g.spanish,text,sizeof text));
  g.actions=1;
- snprintf(out[1],CICFW_ROW_MAX,"%.63s",g.status);
+ snprintf(out[1],CICFW_ROW_MAX,"%.63s",display_text(g.status,g.spanish,text,sizeof text));
  pthread_mutex_unlock(&mutex);
  return 2;
 }
@@ -235,7 +235,7 @@ static int select_row(void *self,int row)
 {
  (void)self;
  if(row!=0)return CICFW_SEL_STAY;
- if(!available(g.host)){g.host->set_message(g.host->ctx,"Actualizar CFW: faltan graficos, teclas o foco");return CICFW_SEL_STAY;}
+ if(!available(g.host)){g.host->set_message(g.host->ctx,g.spanish?"Actualizar CFW: faltan graficos, teclas o foco":"Update CFW: missing graphics, keys or focus");return CICFW_SEL_STAY;}
  pthread_mutex_lock(&mutex);
  if(start_locked()){strcpy(g.status,"No se pudo iniciar el servicio");pthread_mutex_unlock(&mutex);return CICFW_SEL_STAY;}
  g.desired=2u;g.visible=1;
@@ -250,6 +250,18 @@ static int select_row(void *self,int row)
 static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
 {
  int leave=0;(void)self;
+ if(kind==CICFW_MOD_EV_DATA_UPDATE && id==238u && parcel && g.host && g.host->parcel_bytes){
+  unsigned char b[16];
+  int size=g.host->parcel_bytes(g.host->ctx,parcel,b,sizeof b);
+  unsigned lang=cic_language(b,size);
+  if(lang){
+   pthread_mutex_lock(&mutex);
+   g.spanish=lang==4;
+   trace_locked(g.spanish?"mmi.language ES":"mmi.language EN");
+   pthread_mutex_unlock(&mutex);
+  }
+  return 1;
+ }
  if(kind==CICFW_MOD_EV_VISIBILITY || kind==CICFW_MOD_EV_FOCUS){
   pthread_mutex_lock(&mutex);
   {char note[96];snprintf(note,sizeof note,"event kind=%lu id=%lu mode=%u visible=%u",(unsigned long)kind,(unsigned long)id,g.desired,g.visible);trace_locked(note);}
@@ -261,8 +273,7 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
 #endif
   g.visible=kind==CICFW_MOD_EV_VISIBILITY?id!=0:0;
   /* A fresh local connection requires an explicit menu selection. */
-  if(!g.visible && g.desired==7)g.desired=0;
-  if(!g.visible){++g.generation;g.head=g.count=0;n57_init(&g.nav,g.desired==1 || g.desired==4);if(g.desired==3)g.nav.page=N57_DIAG_PAGE;}
+  if(!g.visible){++g.generation;g.head=g.count=0;n57_init(&g.nav,0);}
   pthread_mutex_unlock(&mutex);return 1;
  }
  if(kind==CICFW_MOD_EV_KEY && parcel){
@@ -271,8 +282,8 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
   pthread_mutex_lock(&mutex);
   if(g.desired){
    unsigned at=(g.head+g.count)%32u;
-   if(key->key==2 && key->pressed && !g.nav.detail){leave=1;g.desired=0;g.visible=0;}
-   else if(g.desired<4 && g.count<32){
+   if(key->key==2 && key->pressed && !g.nav.detail && !g.nav.opened_fault){leave=1;g.desired=0;g.visible=0;}
+   else if(g.count<32){
     n57_key(&g.nav,key->key,key->steps,key->pressed);
     snprintf(g.queue[at],sizeof g.queue[at],"N57/1 K %u %u %u",key->key,key->steps,key->pressed);++g.count;
    }

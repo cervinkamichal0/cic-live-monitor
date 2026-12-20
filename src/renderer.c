@@ -15,7 +15,6 @@ static void stop(int s){(void)s;stopped=1;}
 typedef struct {
  const CicFwGfxV1 *api;void *ctx;unsigned char *pixels;unsigned width,height;int error;
  int rect,shown,dirty,x1,y1,x2,y2; /* rect: provider has present_rect (CFW >= 0.8.3) */
- const char *report_frame;
 } Frame;
 static void flush(lv_disp_drv_t *drv,const lv_area_t *a,lv_color_t *c)
 {
@@ -36,34 +35,11 @@ static void flush(lv_disp_drv_t *drv,const lv_area_t *a,lv_color_t *c)
     rc=f->api->present_rect(f->ctx,f->pixels+((unsigned)f->y1*f->width+(unsigned)f->x1)*4,f->width*4,
                             f->x1,f->y1,f->x2-f->x1+1,f->y2-f->y1+1);
    else rc=f->api->present(f->ctx,f->pixels,f->width*4);
-   if(f->report_frame){
-    const unsigned char *p=f->pixels;
-    fprintf(stderr,"gfx comparison: %s pixel[0,0]=%02X%02X%02X alpha=%02X present=%d\n",
-            f->report_frame,p[2],p[1],p[0],p[3],rc);
-    f->report_frame=NULL;
-   }
    if(rc)f->error=1;else f->shown=1;
    f->dirty=0;
   }
  }
  lv_disp_flush_ready(drv);
-}
-static void draw_reference(lv_disp_t *display,int width,int height)
-{
- lv_obj_t *screen=lv_disp_get_scr_act(display);
- lv_obj_t *label=lv_label_create(screen),*bar=lv_bar_create(screen);
- lv_obj_set_style_bg_color(screen,lv_color_hex(0x101820),0);
- lv_obj_set_style_bg_opa(screen,LV_OPA_COVER,0);
- lv_label_set_text(label,"Prueba de fondo - referencia del instalador");
- lv_obj_set_style_text_color(label,lv_color_hex(0xe4e9ef),0);
- lv_obj_align(label,LV_ALIGN_TOP_MID,0,height/5);
- lv_obj_set_size(bar,width*3/4,height/16);
- lv_obj_align(bar,LV_ALIGN_TOP_MID,0,height/2);
- lv_obj_set_style_bg_color(bar,lv_color_hex(0x263542),LV_PART_MAIN);
- lv_obj_set_style_bg_opa(bar,LV_OPA_COVER,LV_PART_MAIN);
- lv_obj_set_style_bg_color(bar,lv_color_hex(0x21c6ac),LV_PART_INDICATOR);
- lv_obj_set_style_bg_opa(bar,LV_OPA_COVER,LV_PART_INDICATOR);
- lv_bar_set_value(bar,75,LV_ANIM_OFF);
 }
 static const CicFwGfxV1 *provider(const char *path,void **library)
 {
@@ -77,20 +53,22 @@ static const CicFwGfxV1 *provider(const char *path,void **library)
 }
 int main(int argc,char **argv)
 {
- void *library=NULL;Frame frame;N57Model model;N57Ui ui;const CicFwGfxV1 *api;
+ void *library=NULL;Frame frame;static N57Model model;N57Ui ui;const CicFwGfxV1 *api;
  lv_disp_draw_buf_t buffer;lv_disp_drv_t driver;lv_disp_t *display=NULL;lv_color_t *draw=NULL;
  char ui_path[96],ctl[96],super[96],settings[448],packet[N57_WIRE_MAX];
- uint32_t last,now,paint,alive,reference_start=0,dtc_generation=0;N57Pending pending;
- unsigned long parent;char *end;int width=0,height=0,fd=-1,result=1,ui_ready=0,reference,reference_visible=0;
+ uint32_t last,now,paint,alive,dtc_generation=0;unsigned freeze_reply=0;N57Pending pending;
+ unsigned long parent;char *end;int width=0,height=0,fd=-1,result=1,ui_ready=0;
  memset(&frame,0,sizeof frame);
+#ifdef N57_PRODUCTION
+ if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 || strcmp(argv[4],"--real"))return 64;
+#else
  if(strcmp(cicfw_lvgl_contract(),CICFW_LVGL_CONTRACT)){
   fprintf(stderr,"Actualizar CFW: LVGL incompatible con N57\n");return 78;
  }
  if(argc==2 && !strcmp(argv[1],"--check-lvgl"))return 0;
  if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 ||
-   (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify") &&
-    strcmp(argv[4],"--gfx-reference") && strcmp(argv[4],"--ioc-check") && strcmp(argv[4],"--ioc-link") && strcmp(argv[4],"--moip-check")))return 64;
- reference=!strcmp(argv[4],"--gfx-reference");
+   (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify")))return 64;
+#endif
  parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;
  if((unsigned long)getppid()!=parent)return 1;
  fprintf(stderr,"renderer: %s session=%s\n",argv[4],argv[1]);
@@ -103,7 +81,7 @@ int main(int argc,char **argv)
  if(api->open(&frame.ctx,&width,&height)){fprintf(stderr,"CFW overlay unavailable\n");goto finish;}
  fprintf(stderr,"renderer: overlay %dx%d\n",width,height);
  frame.api=api;
- frame.rect=!reference && api->struct_size>=CICFW_GFX_RECT_SIZE && api->present_rect;
+ frame.rect=api->struct_size>=CICFW_GFX_RECT_SIZE && api->present_rect;
  if(width<640 || height<400 || width>2048 || height>1024 || sizeof(lv_color_t)!=4)goto finish;
  frame.width=(unsigned)width;frame.height=(unsigned)height;
  frame.pixels=calloc((size_t)width*(unsigned)height,4);draw=malloc((size_t)width*32*sizeof *draw);
@@ -112,34 +90,41 @@ int main(int argc,char **argv)
  lv_disp_drv_init(&driver);driver.hor_res=width;driver.ver_res=height;
  driver.flush_cb=flush;driver.user_data=&frame;driver.draw_buf=&buffer;
  display=lv_disp_drv_register(&driver);if(!display)goto finish;
- if(reference){
-  draw_reference(display,width,height);frame.report_frame="installer reference, full frame";
- }else{
-  if(n57_ui_init(&ui,width,height))goto finish;
-  ui_ready=1;frame.report_frame=argv[4];
- }
- n57_init(&model,reference || !strcmp(argv[4],"--demo"));n57_settings_load(settings,&model);
- model.ioc_check=!strcmp(argv[4],"--moip-check")?3:!strcmp(argv[4],"--ioc-link")?2:!strcmp(argv[4],"--ioc-check");
- if(model.ioc_check || !strcmp(argv[4],"--identify"))model.page=N57_DIAG_PAGE;
+ if(n57_ui_init(&ui,width,height))goto finish;
+ ui_ready=1;
+#ifdef N57_PRODUCTION
+ n57_init(&model,0);n57_settings_load(settings,&model);
+#else
+ n57_init(&model,!strcmp(argv[4],"--demo"));n57_settings_load(settings,&model);
+ if(!strcmp(argv[4],"--identify"))model.page=N57_DIAG_PAGE;
+#endif
  last=paint=alive=n57_now();n57_ipc_send(fd,super,"N57/1 READY");result=0;
  while(!stopped && !frame.error && (unsigned long)getppid()==parent){
   int n;now=n57_now();
-  if(!ui_ready && reference_visible && (uint32_t)(now-reference_start)>=6000u){
-   if(n57_ui_init(&ui,width,height)){result=1;break;}
-   ui_ready=1;frame.report_frame="N57 dashboard, full frame";
-   n57_ui_update(&ui,&model,now);paint=now;
-  }
   while((n=n57_ipc_recv(fd,packet,sizeof packet))>0){
    unsigned key,steps,pressed;int used=0;
-   if(!strncmp(packet,"N57/1 S ",8) || !strncmp(packet,"N57/1 X ",8))n57_wire_read(&model,packet,(size_t)n);
+   if(!strcmp(packet,"N57/1 LANG es"))model.spanish=1;
+   else if(!strcmp(packet,"N57/1 LANG en"))model.spanish=0;
+   else if(!strncmp(packet,"N57/1 S ",8) || !strncmp(packet,"N57/1 X ",8))n57_wire_read(&model,packet,(size_t)n);
    else if(sscanf(packet,"N57/1 K %u %u %u %n",&key,&steps,&pressed,&used)==3 && used && !packet[used]){
-    if(!ui_ready || model.ioc_check)continue;
     int command=n57_key(&model,key,steps,pressed);
     if(command==N57_CMD_EXIT){n57_ipc_send(fd,super,"N57/1 EXIT");stopped=1;}
     else if(command==N57_CMD_DTC || command==N57_CMD_LOG || command==N57_CMD_EXPORT){
      unsigned op=command==N57_CMD_DTC?N57_OP_DTC:(command==N57_CMD_LOG?N57_OP_LOG:N57_OP_EXPORT);
-     if(n57_command_begin(&pending,op,!model.logging))strcpy(model.status,"Operacion anterior pendiente de confirmar");
+     if(op==N57_OP_DTC && model.fault_index){
+      unsigned code;
+      if(sscanf(model.dtc[model.fault_index-1],"%4x",&code)!=1 || model.dtc[model.fault_index-1][4]!=' '){
+       model.fault_index=0;continue;
+      }
+     }
+     if(n57_command_begin(&pending,op,op==N57_OP_DTC?model.fault_index:!model.logging))strcpy(model.status,"Operacion anterior pendiente de confirmar");
+     else if(op==N57_OP_DTC){
+      dtc_generation=pending.id;freeze_reply=model.opened_fault=model.fault_index;
+      model.scroll=model.freeze_count=0;memset(model.freeze,0,sizeof model.freeze);
+      if(!freeze_reply){model.dtc_count=0;memset(model.dtc,0,sizeof model.dtc);}
+     }
     }
+    n57_ipc_send(fd,super,model.opened_fault?"N57/1 OPEN":"N57/1 CLOSED");
     snprintf(packet,sizeof packet,"N57/1 PAGE %u",model.page);n57_ipc_send(fd,ctl,packet);
     if(n57_settings_save(settings,&model))strcpy(model.status,"No se pudieron guardar ajustes");
    }else if(!strncmp(packet,"N57/1 A ",8))n57_command_ack(&pending,packet);
@@ -148,10 +133,10 @@ int main(int argc,char **argv)
    else if(!strncmp(packet,"N57/1 D ",8)){
     unsigned long gen;unsigned at,total;int used=0;
     if(sscanf(packet,"N57/1 D %lu %u %u %n",&gen,&at,&total,&used)==3 && used && gen<=0xffffffffUL &&
-       gen>=dtc_generation && at<8 && total<=8){
-     if(gen!=dtc_generation){memset(model.dtc,0,sizeof model.dtc);dtc_generation=(uint32_t)gen;}
-     model.dtc_count=total;
-     if(at<total)snprintf(model.dtc[at],64,"%.63s",packet+used);
+       gen==dtc_generation && at<total && total<=(freeze_reply?32u:170u)){
+     if(freeze_reply)model.freeze_count=total;
+     else model.dtc_count=total;
+     snprintf(freeze_reply?model.freeze[at]:model.dtc[at],64,"%.63s",packet+used);
     }
    }else if(sscanf(packet,"N57/1 LOGSTATE %u %u",&key,&steps)==2){model.logging=key!=0;model.log_error=steps!=0;}
   }
@@ -161,7 +146,6 @@ int main(int argc,char **argv)
   }
   if(ui_ready && (uint32_t)(now-paint)>=100u){n57_ui_update(&ui,&model,now);paint=now;}
   lv_timer_handler();
-  if(reference && !reference_visible && frame.shown){reference_start=n57_now();reference_visible=1;}
   if((uint32_t)(now-alive)>=300u){
    n57_ipc_send(fd,super,"N57/1 ALIVE");
    snprintf(packet,sizeof packet,"N57/1 PAGE %u",model.page);n57_ipc_send(fd,ctl,packet);alive=now;

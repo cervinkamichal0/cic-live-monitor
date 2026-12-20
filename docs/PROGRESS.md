@@ -345,3 +345,15 @@ Second confirma el evento lógico 11 y la creación dinámica del proxy. MoipSer
 ### 0.2.17 · 14 de diciembre de 2026
 
 Prueba local de transporte MOIP por selección expresa. Reutiliza el establecimiento TCP sin activar la sesión de diagnosis. Cierra al primer bloque o al vencer el plazo. Desactivada al ocultar el módulo para evitar reintentos por foco. Comprobados servidor silencioso, rechazo, datos y cierre en PC. La integración con n57-collect en Linux aislado verificó el mensaje de UI, cero bytes de aplicación enviados, ausencia de reintento y de conexión a HSFZ. Paquete SH4 verificado sin despliegue. Pendiente de QNX y E90.
+
+## 0.3.7 — D73N57B0
+
+Lista KWP 18 02 FF FF, detalle 17 limitado al índice de la última lista con perfil e identidad verificados. El control de respuesta exige 57 01 y el código solicitado. Validación PC con tests/test_freeze.c compilado con -DN57_DTC_TABLE, src/core.c y src/profile.c, y tests/check_freeze.py con PRG y ejecutable como argumentos. EdiabasLib coincide en 24 + 24 + 21 condiciones de respuestas sintéticas para 4A5E, 4A5F y 40E9. Regeneración en hexadecimal. Build de desarrollo SH4 con LVGL estático. Pendiente comprobar MOIP, navegación y presentación en el coche.
+
+## 0.3.8 — Localización
+
+Menú nativo, páginas LVGL, estados y averías frecuentes en español e inglés. El módulo usa parcel_bytes del SDK y sincroniza LANG es/en con READY y ALIVE. Pruebas de host con paquetes simulados, cambio de idioma y LVGL a 1280x480 y 800x480. Falta validar en vehículo la recepción y formato de mmi.language y el cambio en vivo.
+
+## 0.3.9 — Paquete de producción
+
+LVGL estático obligatorio en SH4. Se eliminan las pantallas de referencia, V850 y comprobación de nodos, la dependencia en ejecución del LVGL compartido y las herramientas de identificación del ZIP. El SDK se actualiza a 590789d con contrato LVGL conservado y huellas explícitas. Se usa el árbol de LVGL contrastado con el archivo local de 8.3.11. El verificador rechaza bibliotecas de interfaz compartida y ejecutables de prueba. El receptor de datos mantiene las comprobaciones de perfil e identidad. Validación en vehículo pendiente.

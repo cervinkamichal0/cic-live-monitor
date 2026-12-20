@@ -20,130 +20,6 @@ static void trace(const char *what,const unsigned char *b,unsigned n)
  write(STDERR_FILENO,line,used);
 }
 static void stop(int s){(void)s;stopped=1;}
-#ifdef __QNXNTO__
-#include <spawn.h>
-#include <fcntl.h>
-#include <sys/wait.h>
-#include "n57/link_check.h"
-extern char **environ;
-#include "n57/tda_check.h"
-static int observe(N57Tda *tda)
-{
- char *slog_args[]={"sloginfo",NULL};
- size_t total=0;
- char *args[]={"pidin","-p","CicHighEceUsaRoot","fds",NULL};
- int fds[2],map[3],status=0,done=0,eof=0;
- pid_t pid;
- uint32_t start;
- static char buf[32768];
- size_t used=0;
- if(pipe(fds)<0){perror("[ioc-link] pipe");return -1;}
- if(fcntl(fds[0],F_SETFL,O_NONBLOCK)<0){perror("[ioc-link] fcntl");close(fds[0]);close(fds[1]);return -1;}
- map[0]=0;map[1]=fds[1];map[2]=2;
- pid=spawn(tda?"/bin/sloginfo":"/usr/bin/pidin",3,map,NULL,tda?slog_args:args,environ);
- if(pid<0)perror(tda?"[tda] sloginfo spawn":"[ioc-link] pidin spawn");
- close(fds[1]);
- if(pid<0){close(fds[0]);return -1;}
- start=n57_now();
- while(!stopped && (uint32_t)(n57_now()-start)<1200u && used<sizeof buf-1){
-  ssize_t n=read(fds[0],buf+used,sizeof buf-1-used);
-  if(n>0){
-   total+=(size_t)n;
-   if(tda){tda_feed(tda,buf,(size_t)n);if(total>=2097152u)break;}
-   else used+=(size_t)n;
-   continue;
-  }
-  if(n==0)eof=1;
-  else if(errno!=EAGAIN && errno!=EINTR)break;
-  if(!done){
-   pid_t r=waitpid(pid,&status,WNOHANG);
-   if(r<0 && errno!=EINTR){perror("[ioc-link] waitpid");close(fds[0]);return -1;}
-   done=r==pid;
-  }
-  if(done && eof)break;
-  n57_sleep(15);
- }
- close(fds[0]);
- fprintf(stderr,"[ioc-link] %s done=%d eof=%d wait=%d bytes=%lu elapsed_ms=%lu stopped=%d\n",
-         tda?"sloginfo":"pidin",done,eof,status,(unsigned long)total,(unsigned long)(n57_now()-start),(int)stopped);
- if(!done){kill(pid,SIGKILL);while(waitpid(pid,&status,0)<0 && errno==EINTR){}return -1;}
- if(tda){
-  if(eof && (tda->used || tda->overflow))tda_feed(tda,"\n",1);
-  return eof && total && WIFEXITED(status) && WEXITSTATUS(status)==0?0:-1;
- }
- buf[used]=0;
- if(!eof || !WIFEXITED(status) || WEXITSTATUS(status)!=0 || !strstr(buf,"CicHighEceUsaRoot"))return -1;
- return (int)n57_link_paths(buf);
-}
-static int root_channels(void){return observe(NULL);}
-static void tda_check(char *identity,size_t capacity)
-{
- unsigned char coding[80];
- N57Tda t;
- int fd,rc;
- ssize_t n=-1;
- const char *group;
- memset(&t,0,sizeof t);
- fd=open("/dev/eeprom/Coding/Cod_Master/Telefon_Telematik_Online",O_RDONLY|O_NONBLOCK);
- if(fd>=0){n=read(fd,coding,sizeof coding);if(n<0)perror("[tda] read");close(fd);}
- else perror("[tda] open");
- group=tda_group(coding,n==80?80:0);
- fprintf(stderr,"[tda] bytes=%ld group=%d functional=%s physical=registry-dependent\n",
-         (long)n,n==80?(int)(coding[0x22]&15):-1,group);
- rc=observe(&t);
- tda_report(&t,stderr);
- if(t.skipped)rc=-1;
- fprintf(stderr,"[tda] historical scan=%s F0(up/down)=%u/%u F2(up/down)=%u/%u F0(plain/tas)=%u/%u F2(plain/tas)=%u/%u target12=%u\n",
-         rc?"partial-or-unavailable":"complete",t.connected[0],t.disconnected[0],t.connected[1],t.disconnected[1],
-         t.selected[0][0],t.selected[0][1],t.selected[1][0],t.selected[1][1],t.response12);
- snprintf(identity,capacity,"TDA %s / historial F0:%u F2:%u MOIP trazas:%u%s",group,t.connected[0],t.connected[1],
-          t.moip[MOIP_LISTEN]+t.moip[MOIP_SOCKET],rc?" (parcial)":"");
-}
-#else
-static void tda_check(char *s,size_t n){(void)s;(void)n;}
-static int root_channels(void){return -1;}
-#endif
-static const char *link_node(const char *path)
-{
- struct stat st;
- int err=stat(path,&st)==0?0:errno;
- fprintf(stderr,"[ioc-link] stat %s errno=%d\n",path,err);
- return !err?"visible":err==ENOENT?"ausente":"error";
-}
-static void check_link(char *identity,char *status)
-{
- const char *a=link_node("/dev/ipc/ioc/ch3");
- const char *b=link_node("/dev/ipc/ioc/ch4");
- int mask=root_channels();
- snprintf(identity,96,"CH3 %s / CH4 %s",a,b);
- strcpy(status,mask==3?"Root: ambos canales abiertos":mask==1?"Root: solo CH3 observado":
-        mask==2?"Root: solo CH4 observado":mask==0?"Root: sin rutas CH3/CH4 en pidin":"Root: no se pudo verificar la apertura");
- fprintf(stderr,"[ioc-link] %s | %s | mask=%d CAN=untested DDE=untested\n",identity,status,mask);
-}
-static void check_ioc(char *status,size_t capacity)
-{
- static const unsigned channels[]={3,2,5,6};
- unsigned index;
- for(index=0;index<sizeof channels/sizeof channels[0];++index){
-  char node[32];
-  struct stat info;
-  snprintf(node,sizeof node,"/dev/ipc/ioc/ch%u",channels[index]);
-  if(stat(node,&info)==0){
-   fprintf(stderr,"[collector %lu] IOC IPC stat %s: OK mode=%lo inode=%lu device=%lu\n",
-           (unsigned long)n57_now(),node,(unsigned long)info.st_mode,
-           (unsigned long)info.st_ino,(unsigned long)info.st_rdev);
-   if(index==0)snprintf(status,capacity,"Canal 3 visible / entrega a DDE pendiente");
-  }else{
-   int error=errno;
-   fprintf(stderr,"[collector %lu] IOC IPC stat %s: errno=%d (%s)\n",
-           (unsigned long)n57_now(),node,error,strerror(error));
-   if(index==0){
-    if(error==ENOENT)snprintf(status,capacity,"Canal 3 ausente en QNX");
-    else snprintf(status,capacity,"Canal 3: consulta del nodo fallo (errno=%d)",error);
-   }
-  }
- }
-}
 static void diag_result(const char *operation,int rc,const N57Response *r)
 {
  fprintf(stderr,"[collector %lu] %s rc=%d ack=%u dde_nrc=%02X tas_nrc=%02X bytes=%u\n",
@@ -176,7 +52,7 @@ static void publish(int fd,const char *to,const N57Model *m,const char *status,
   const N57Sample *rpm=&m->sample[N57_RPM],*torque=&m->sample[N57_TORQUE];
   int pair=rpm->quality==N57_VALID && torque->quality==N57_VALID &&
            rpm->stamp==torque->stamp && rpm->source==torque->source;
-  if(slot==N57_TORQUE && pair){*cursor=(*cursor+1u)%(N57_BOOST+3u+8u);continue;}
+  if(slot==N57_TORQUE && pair){*cursor=(*cursor+1u)%(N57_BOOST+3u+m->dtc_count);continue;}
   if(slot==N57_RPM && pair)snprintf(b,sizeof b,"N57/1 P %.9g %.9g %lu %u",rpm->value,torque->value,(unsigned long)rpm->stamp,rpm->source);
   else if(slot<N57_BOOST)n57_wire_sample(b,sizeof b,slot,&m->sample[slot]);
   else if(slot==N57_BOOST)snprintf(b,sizeof b,"N57/1 T %.95s",status);
@@ -188,13 +64,16 @@ static void publish(int fd,const char *to,const N57Model *m,const char *status,
             at<m->dtc_count?m->dtc[at]:"");
   }
   if(n57_ipc_send(fd,to,b))break;
-  *cursor=(*cursor+1u)%(N57_BOOST+3u+8u);
+  *cursor=(*cursor+1u)%(N57_BOOST+3u+m->dtc_count);
  }
 }
+#include "freeze.h"
 static void read_dtc(N57Session *s,N57Model *m,int probe,int verified,int ready,const N57Profile *p)
 {
- N57Response response;unsigned pos;m->dtc_count=1;
- if(m->demo){trace("DTC skipped: demo",0,0);strcpy(m->dtc[0],"DEMO: ningun codigo real leido");return;}
+ N57Response response;unsigned pos;listed_count=0;m->dtc_count=1;
+#ifndef N57_PRODUCTION
+ if(m->demo){strcpy(m->dtc[0],"DEMO: ningun codigo real leido");return;}
+#endif
  if(!n57_dtc_allowed(probe,verified,ready) || !s->opened || !p->dtc.size){
   fprintf(stderr,"[collector %lu] DTC blocked identify_only=%d verified=%d ready=%d session=%u configured=%u\n",
           (unsigned long)n57_now(),probe,verified,ready,s->opened,(unsigned)(p->dtc.size!=0u));
@@ -207,7 +86,11 @@ static void read_dtc(N57Session *s,N57Model *m,int probe,int verified,int ready,
    unsigned n=response.size>=2?response.bytes[1]:0;
    if(r || response.size<2 || response.size!=2u+3u*n){strcpy(m->dtc[0],"Lectura no disponible / respuesta rechazada");return;}
    m->dtc_count=0;
-   for(pos=2;pos+2<response.size && m->dtc_count<8;pos+=3)
+   for(pos=2;pos+2<response.size && m->dtc_count<170;pos+=3)
+    if(matching_dde(p)){
+     unsigned code=response.bytes[pos]*256u+response.bytes[pos+1];
+     listed[listed_count++]=code;fault_title(m->dtc[m->dtc_count++],code,response.bytes[pos+2]);
+    }else
     snprintf(m->dtc[m->dtc_count++],64,"DTC %02X%02X / estado %02X",response.bytes[pos],response.bytes[pos+1],response.bytes[pos+2]);
    fprintf(stderr,"[collector %lu] DTC records=%u\n",(unsigned long)n57_now(),n);
    if(!m->dtc_count){strcpy(m->dtc[0],"Sin codigos devueltos por la DDE");m->dtc_count=1;}
@@ -224,19 +107,28 @@ static void read_dtc(N57Session *s,N57Model *m,int probe,int verified,int ready,
 }
 int main(int argc,char **argv)
 {
- N57Model m;N57Profile profile;N57Log log;N57Response response;N57Control control;
+ static N57Model m;N57Profile profile;N57Log log;N57Response response;N57Control control;
  N57Session diag;
  char path[448],ui[96],ctl[96],logdir[448],packet[N57_WIRE_MAX],status[96],identity[96];
  uint32_t now,last_log=0,last_id=0,due[N57_PROFILE_READS],dtc_generation=0;
  unsigned page=0,ready=0,valid_profile=0,next=0,cursor=0,failures=0;
  int fd,probe_only,demo,ioc_check,attempted=0;
  unsigned long parent;char *end;
+#ifdef N57_PRODUCTION
+ if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 ||
+    strlen(argv[3])>380 || strcmp(argv[4],"--real"))return 64;
+#else
  if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 || strlen(argv[3])>380 ||
    (strcmp(argv[4],"--demo") && strcmp(argv[4],"--real") && strcmp(argv[4],"--identify") &&
-    strcmp(argv[4],"--ioc-check") && strcmp(argv[4],"--ioc-link") && strcmp(argv[4],"--moip-check")))return 64;
+    strcmp(argv[4],"--moip-check")))return 64;
+#endif
  parent=strtoul(argv[5],&end,10);if(!*argv[5] || *end || !parent || parent>0x7fffffffUL)return 64;
+#ifdef N57_PRODUCTION
+ demo=probe_only=ioc_check=0;
+#else
  demo=!strcmp(argv[4],"--demo");probe_only=!strcmp(argv[4],"--identify");
- ioc_check=!strcmp(argv[4],"--moip-check")?3:!strcmp(argv[4],"--ioc-link")?2:!strcmp(argv[4],"--ioc-check");
+ ioc_check=!strcmp(argv[4],"--moip-check");
+#endif
  n57_init(&m,demo);memset(&log,0,sizeof log);memset(due,0,sizeof due);memset(&profile,0,sizeof profile);memset(&control,0,sizeof control);
  n57_session_init(&diag);
  strcpy(status,demo?"DEMO - sin conexion al vehiculo":"Falta perfil DDE verificado");
@@ -245,7 +137,8 @@ int main(int argc,char **argv)
  snprintf(ui,sizeof ui,"%s/ui",argv[1]);snprintf(ctl,sizeof ctl,"%s/ctl",argv[1]);
  snprintf(logdir,sizeof logdir,"%s/logs",argv[2]);fd=n57_ipc_open(ctl);
  if(fd<0){perror("collector: abrir IPC");return 1;}
- if(ioc_check==3){
+#ifndef N57_PRODUCTION
+ if(ioc_check){
   int result;
   uint32_t started=n57_now();
   n57_diag_trace=trace;
@@ -258,13 +151,9 @@ int main(int argc,char **argv)
                 result==N57_MOIP_QUIET?"Sin datos espontaneos en 400 ms":"Error de lectura tras conectar");
   fprintf(stderr,"[moip] tcp_connected=%u result=%d elapsed_ms=%lu app_tx=0 protocol_unverified=1\n",
           (unsigned)(result!=N57_MOIP_FAILED),result,(unsigned long)(n57_now()-started));
- }else if(ioc_check==2){
-  check_link(identity,status);
- }else if(ioc_check){
-  strcpy(identity,"/dev/ipc/ioc/ch3");
-  check_ioc(status,sizeof status);
-  tda_check(identity,sizeof identity);
- }else if(!demo){
+ }else
+#endif
+ if(!demo){
   int loaded;
   snprintf(path,sizeof path,"%s/%s",probe_only?argv[3]:argv[2],probe_only?"n57-d73-ident.profile":"dde.profile");
   loaded=n57_profile_load(path,&profile,status,sizeof status)==0;
@@ -277,7 +166,9 @@ int main(int argc,char **argv)
           !loaded?status:(valid_profile?"accepted":"loaded but unverified"));
   if(!valid_profile)strcpy(status,"Falta perfil DDE verificado / no se consulta el motor");
  }
+#ifndef N57_PRODUCTION
  if(!demo && !ioc_check)n57_diag_trace=trace;
+#endif
  fprintf(stderr,"collector %s profile=%s valid=%u status=%s\n",argv[4],demo || ioc_check?"-":path,valid_profile,status);
  while(!stopped && (unsigned long)getppid()==parent){
   int n;now=n57_now();
@@ -295,7 +186,8 @@ int main(int argc,char **argv)
      if(access("/fs/usb0",W_OK)==0)r=n57_log_export(logdir,"/fs/usb0");
      else if(access("/fs/usb1",W_OK)==0)r=n57_log_export(logdir,"/fs/usb1");
      strcpy(status,r?"No se pudieron exportar registros":"Registros exportados a USB / N57_EXPORT");
-    }else {read_dtc(&diag,&m,probe_only,(int)(valid_profile && profile.verified),(int)ready,&profile);dtc_generation=id;}
+    }else if(arg){read_freeze(&diag,&m,&profile,arg,!m.demo && n57_dtc_allowed(probe_only,valid_profile && profile.verified,ready));dtc_generation=id;cursor=N57_BOOST+3;
+    }else {cursor=N57_BOOST+3;read_dtc(&diag,&m,probe_only,(int)(valid_profile && profile.verified),(int)ready,&profile);dtc_generation=id;}
    }
    snprintf(packet,sizeof packet,"N57/1 A %lu",(unsigned long)id);n57_ipc_send(fd,ui,packet);
   }
@@ -305,16 +197,23 @@ int main(int argc,char **argv)
    for(i=0;i<N57_BOOST;i++)m.sample[i].quality=N57_REJECTED;
    strcpy(status,"Conexion DDE perdida / reintentando identificacion");
   }
+#ifndef N57_PRODUCTION
   if(demo)n57_demo(&m,now);
-  else if(valid_profile && !ready && (probe_only?!attempted:(uint32_t)(now-last_id)>=5000u)){
+  else
+#endif
+  if(valid_profile && !ready && (probe_only?!attempted:(uint32_t)(now-last_id)>=5000u)){
    int r=identify(&diag,&profile,&response);last_id=n57_now();attempted=1;
    diag_result("identify",r,&response);
    if(probe_only)n57_session_close(&diag);
    if(!r){
+#ifdef N57_PRODUCTION
+    snprintf(identity,sizeof identity,"DDE / %.63s",profile.name);
+#else
     unsigned j;size_t at=0;
     fputs("ECU_IDENTIFICATION_OK ",stdout);for(j=0;j<response.size;j++)fprintf(stdout,"%02X",response.bytes[j]);fputs("\n",stdout);fflush(stdout);
     for(j=0;j<response.size && j<32;j++)at+=(size_t)snprintf(identity+at,sizeof identity-at,"%02X",response.bytes[j]);
     if(response.size>32)strcat(identity,"...");
+#endif
     if(probe_only){ready=1;strcpy(status,"Identificacion recibida / perfil aun sin verificar");}
     else if(response.size==profile.match_size && !memcmp(response.bytes,profile.match,response.size)){
      ready=1;strcpy(status,"DDE identificada / valores de solo lectura");

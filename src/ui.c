@@ -1,6 +1,14 @@
 #include "n57/ui.h"
 #include <stdio.h>
 #include <string.h>
+#include "text.h"
+/* The renderer owns one LVGL display on its UI thread. */
+static unsigned spanish;
+#ifdef N57_PRODUCTION
+#define SOURCE_LABEL(model,live) (live)
+#else
+#define SOURCE_LABEL(model,live) ((model)->demo?"DEMO":(live))
+#endif
 #define BG 0x0b1017
 #define PANEL 0x141d29
 #define LINE 0x2a3645
@@ -19,7 +27,7 @@ static void boost_ticks(lv_event_t *event)
 }
 static lv_obj_t *label(lv_obj_t *p,const char *s,int x,int y,int w,const lv_font_t *font,unsigned color)
 {
- lv_obj_t *o=lv_label_create(p);lv_label_set_text(o,s);lv_obj_set_pos(o,x,y);
+ char text[192];lv_obj_t *o=lv_label_create(p);lv_label_set_text(o,display_text(s,spanish,text,sizeof text));lv_obj_set_pos(o,x,y);
  lv_obj_set_width(o,w);lv_label_set_long_mode(o,LV_LABEL_LONG_CLIP);
  lv_obj_set_style_text_font(o,font,0);lv_obj_set_style_text_color(o,lv_color_hex(color),0);return o;
 }
@@ -67,9 +75,9 @@ static void build(N57Ui *u,const N57Model *m)
  memset(u->series,0,sizeof u->series);u->chart=NULL;u->detail=NULL;u->page=m->page;u->detail_id=m->detail;
  label(u->screen,"N57",24,15,100,&lv_font_montserrat_28,TEXT);
  label(u->screen,"E90  /  3.0 DIESEL  /  245 CV",124,24,w-330,&lv_font_montserrat_14,MUTED);
- {lv_obj_t *badge=label(u->screen,m->ioc_check==3?"TCP":m->ioc_check?"IPC":(m->demo?"DEMO":"DDE"),w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
+ {lv_obj_t *badge=label(u->screen,SOURCE_LABEL(m,"DDE"),w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
  lv_obj_set_style_text_align(badge,LV_TEXT_ALIGN_RIGHT,0);}
- for(i=0;!m->ioc_check && i<N57_PAGES;i++){
+ for(i=0;i<N57_PAGES;i++){
   int x=(int)i*w/N57_PAGES;lv_obj_t *p=panel(u->screen,x+3,h-43,w/N57_PAGES-6,39);
   lv_obj_set_style_bg_color(p,lv_color_hex(m->page==i?0x293342:BG),0);
   {lv_obj_t *t=label(p,pages[i],2,10,w/N57_PAGES-10,&lv_font_montserrat_14,m->page==i?AMBER:MUTED);
@@ -113,15 +121,20 @@ static void build(N57Ui *u,const N57Model *m)
   label(u->screen,"Escala normalizada 0-100%  /  ventana de 5 minutos",26,top+23,w-52,&lv_font_montserrat_14,MUTED);
  }else if(m->page==N57_DIAG_PAGE){
   lv_obj_t *p=panel(u->screen,24,top,w-48,bottom-top-8);
-  label(p,m->ioc_check==3?"PRUEBA MOIP / TCP LOCAL":m->ioc_check==2?"CONEXION V850 / CH3 + CH4":m->ioc_check?"PRUEBA IPC / V850":"CENTRALITA MOTOR",18,15,w-84,&lv_font_montserrat_14,AMBER);
+  label(p,"CENTRALITA MOTOR",18,15,w-84,&lv_font_montserrat_14,AMBER);
   label(p,m->identity,18,43,w-84,&lv_font_montserrat_20,TEXT);
-  if(m->ioc_check){
-   label(p,m->ioc_check==3?"Sin envio de datos. MOST y DDE sin verificar.":m->ioc_check==2?"Solo observacion. Sin prueba CAN ni consulta a la DDE.":"Comprobacion del nodo. Sin consulta a la DDE.",18,81,w-84,&lv_font_montserrat_14,MUTED);
-   label(u->screen,"Atras: volver al menu",24,h-33,w-48,&lv_font_montserrat_14,MUTED);
-  }else{
-   label(p,"Pulsar iDrive: leer averias (solo lectura)",18,81,w-84,&lv_font_montserrat_14,MUTED);
-   if(!m->dtc_count)label(p,"Sin lectura de averias realizada",18,124,w-84,&lv_font_montserrat_20,MUTED);
-   for(i=0;i<m->dtc_count && i<8;i++)label(p,m->dtc[i],18,108+(int)i*25,w-84,&lv_font_montserrat_20,TEXT);
+  {
+   unsigned at=m->opened_fault?m->scroll:m->fault_index;
+   unsigned total=m->opened_fault?m->freeze_count:m->dtc_count+1;
+   unsigned start=at>7?at-7:0;
+   char hint[96];
+   snprintf(hint,sizeof hint,"%s   %u/%u",m->opened_fault?"Girar: condiciones   Pulsar: volver":"Girar: seleccionar   Pulsar: abrir   Izq/der: pagina",total?at+1:0,total);
+   label(p,hint,18,81,w-84,&lv_font_montserrat_14,MUTED);
+   if(!total)label(p,"Leyendo detalle...",18,108,w-84,&lv_font_montserrat_20,MUTED);
+   for(i=start;i<total && i<start+8;i++){
+    const char *row=m->opened_fault?m->freeze[i]:(i?m->dtc[i-1]:"Leer averias");
+    label(p,row,18,108+(int)(i-start)*25,w-84,&lv_font_montserrat_20,i==at?AMBER:TEXT);
+   }
   }
  }else {
   const char *items[7];char limits[3][96];items[0]=m->units_cv?"Potencia: CV":"Potencia: kW";
@@ -149,8 +162,7 @@ static void build(N57Ui *u,const N57Model *m)
    (m->selected==N57_POWER && m->units_cv?1.3596216173:1.0),n57_display_unit(m,m->selected));
   else strcpy(meta,"Sin maximo registrado");
   label(p,meta,20,144,w-88,&lv_font_montserrat_20,MUTED);
-  snprintf(meta,sizeof meta,"Origen: %s  /  favorito %u de 3",m->demo?"DEMO":
-    (m->sample[m->selected].source==N57_CIC?"CIC":"Diagnosis"),m->favorite_slot+1);
+  snprintf(meta,sizeof meta,"Origen: %s  /  favorito %u de 3",SOURCE_LABEL(m,m->sample[m->selected].source==N57_CIC?"CIC":"Diagnosis"),m->favorite_slot+1);
   label(p,meta,20,182,w-88,&lv_font_montserrat_14,MUTED);
   label(p,"Arriba/abajo: indicador   Der: asignar favorito   Izq: cambiar hueco",20,bottom-top-67,w-88,&lv_font_montserrat_14,MUTED);
  }
@@ -161,21 +173,26 @@ static unsigned long mix(unsigned long h,const void *p,size_t n)
 static unsigned long build_key(const N57Model *m)
 {
  unsigned long h=2166136261UL;unsigned i;
+ h=mix(h,&m->spanish,sizeof m->spanish);
  h=mix(h,&m->page,sizeof m->page);h=mix(h,&m->detail,sizeof m->detail);
  h=mix(h,&m->selected,sizeof m->selected);h=mix(h,&m->demo,sizeof m->demo);
- h=mix(h,&m->ioc_check,sizeof m->ioc_check);
  h=mix(h,m->favorites,sizeof m->favorites);h=mix(h,&m->favorite_slot,sizeof m->favorite_slot);
  h=mix(h,&m->units_cv,sizeof m->units_cv);h=mix(h,&m->logging,sizeof m->logging);
  h=mix(h,m->limits,sizeof m->limits);h=mix(h,m->identity,strlen(m->identity));
+ h=mix(h,&m->fault_index,sizeof m->fault_index);
+ h=mix(h,&m->scroll,sizeof m->scroll);
+ h=mix(h,&m->opened_fault,sizeof m->opened_fault);
+ h=mix(h,&m->freeze_count,sizeof m->freeze_count);
+ for(i=0;i<m->freeze_count;i++)h=mix(h,m->freeze[i],strlen(m->freeze[i]));
  h=mix(h,&m->dtc_count,sizeof m->dtc_count);
- for(i=0;i<m->dtc_count && i<8;i++)h=mix(h,m->dtc[i],strlen(m->dtc[i]));
+ for(i=0;i<m->dtc_count;i++)h=mix(h,m->dtc[i],strlen(m->dtc[i]));
  if(m->detail && m->selected<N57_SIGNALS){
   h=mix(h,&m->peak_valid[m->selected],sizeof(unsigned));h=mix(h,&m->peaks[m->selected],sizeof(double));
   h=mix(h,&m->sample[m->selected].source,sizeof(unsigned));
  }
  return h;
 }
-static void set_text(lv_obj_t *o,const char *s){if(strcmp(lv_label_get_text(o),s))lv_label_set_text(o,s);}
+static void set_text(lv_obj_t *o,const char *s){char text[192];s=display_text(s,spanish,text,sizeof text);if(strcmp(lv_label_get_text(o),s))lv_label_set_text(o,s);}
 static void set_color(lv_obj_t *o,unsigned rgb)
 {lv_color_t c=lv_color_hex(rgb);if(lv_obj_get_style_text_color(o,0).full!=c.full)lv_obj_set_style_text_color(o,c,0);}
 int n57_ui_init(N57Ui *u,int w,int h)
@@ -189,6 +206,7 @@ int n57_ui_init(N57Ui *u,int w,int h)
 void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
 {
  unsigned i;char b[128];
+ spanish=m->spanish;
  /* Settings, diagnosis and detail contain selection/identity text: rebuild on update. */
  {
   /* Rebuilding repaints the whole 1280x480 overlay: only when its content changed. */
@@ -209,8 +227,8 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
    double value=n57_display_value(m,i);
    if(m->page==N57_DRIVE && (i==N57_RPM || i==N57_BOOST))
     snprintf(b,sizeof b,i==N57_RPM?"%.0f":"%.2f",value);
-   else if(i==N57_REGEN)snprintf(b,sizeof b,"%s",value>=0.5?"Activa":"Inactiva");
-   else snprintf(b,sizeof b,(i==N57_BOOST || i==N57_CORR1 || (i>=N57_CORR2 && i<=N57_CORR6))?"%.2f %s":"%.0f %s",value,n57_display_unit(m,i));
+   else if(i==N57_REGEN)snprintf(b,sizeof b,"%s",value>=0.5?(spanish?"Activa":"Active"):(spanish?"Inactiva":"Inactive"));
+   else snprintf(b,sizeof b,(i==N57_BOOST || i==N57_CORR1 || (i>=N57_CORR2 && i<=N57_CORR6))?"%.2f %s":"%.0f %s",value,!spanish && i==N57_POWER && m->units_cv?"PS":!spanish && !strcmp(n57_display_unit(m,i),"mg/ciclo")?"mg/cycle":n57_display_unit(m,i));
    set_color(u->values[i],i==N57_POWER?AMBER:TEXT);
   }else {strcpy(b,"--");set_color(u->values[i],MUTED);}
   if(!strcmp(lv_label_get_text(u->values[i]),b))continue; /* unchanged: no repaint, no refit */

@@ -14,6 +14,9 @@ static void enter(void *p){(void)p;++enters;}
 static void leave(void *p){(void)p;++leaves;}
 static void msg(void *p,const char *s){(void)p;snprintf(message,sizeof message,"%s",s?s:"");}
 static void logmsg(void *p,const char *s){(void)p;(void)s;}
+static int bytes(void *p,const void *parcel,unsigned char *b,unsigned cap){
+ (void)p;assert(cap>=6);memcpy(b,parcel,6);return 6;
+}
 int main(void){
  CicFwHostV1 h;void *self;char rows[8][CICFW_ROW_MAX];const CicFwModuleV1 *m=cicfw_module_query();
  CicFwKeyEventV1 key;
@@ -24,9 +27,14 @@ int main(void){
  assert(!n57_link_paths("/dev/ipc/ioc/ch"));
  memset(&h,0,sizeof h);h.abi_major=1;h.struct_size=sizeof h;
  h.refresh=refresh;h.enter_fullscreen=enter;h.leave_fullscreen=leave;h.set_message=msg;h.log=logmsg;
- h.dir="/tmp/n57-fixture";h.gfx_library="/mnt/hbdebug/cicfw/libcicfw-gfx.so";
+ h.parcel_bytes=bytes;h.dir="/tmp/n57-fixture";h.gfx_library="/mnt/hbdebug/cicfw/libcicfw-gfx.so";
  assert(m->init(&h,&self)==0);assert(m->rows(self,rows,8)==2);
+ assert(!strcmp(rows[0],"Open N57 Monitor"));
+ assert(m->event(self,CICFW_MOD_EV_DATA_UPDATE,238,"\0\1\0\0\0\4"));
+ assert(m->rows(self,rows,8)==2);
  assert(!strcmp(rows[0],"Abrir N57 Monitor"));assert(m->rows(self,rows,1)==0);
+ assert(m->event(self,CICFW_MOD_EV_DATA_UPDATE,238,"\0\1\0\0\0\2"));
+ assert(m->rows(self,rows,8)==2 && !strcmp(rows[0],"Open N57 Monitor"));
  m->select(self,1);assert(!enters && !n57_test_mode());
  m->select(self,0);assert(!enters && strstr(message,"CFW"));m->shutdown(self);
  h.capabilities=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
