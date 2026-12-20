@@ -1,3 +1,5 @@
+> **Actualización 2026-12-20:** la ruta MOIP con tester F7 alcanza la DDE (KWP). Ver [MOIP_KWP.md](MOIP_KWP.md). Lo siguiente es histórico.
+
 # CIC High E90 · Estado de la diagnosis desde CFW
 
 **Corte del 14 de diciembre de 2026.** Repositorio cic-n57-monitor, base 8ddd98c con cambios locales. Este informe actualiza las conclusiones de los días 4 a 13. El material de análisis y los registros originales están en el espacio de trabajo CIC_HIGH_HANDOFF, fuera de este repositorio.

@@ -1,5 +1,17 @@
 # Ejecución — docs/PLAN.md
 
+## N57 0.3.0: DDE KWP por MOIP — 2026-12-20
+
+- Evidencia en coche (logs CICD17/18/110): MOIP 06/F4 alcanza JBE, CAS y Kombi;
+  la DDE, EGS y DSC no contestan con F4. Con el tester **F7 o FA** la DDE
+  contesta `1A80` en ~100 ms y rechaza `22F150` (NRC 12): habla KWP.
+- `src/moip.c` y `n57_session_open_moip`; el recolector usa MOIP con perfiles v3.
+- Perfil v3 generado desde D73N57B0 con `tools/kwp_catalog.py` (banco genérico
+  `BENCH_GENERIC=1` en `tools/ediabas-reference`). Identidad = `1A80` real.
+- Averías KWP `18 02 FF FF` -> `58 NN {código16 estado}`.
+- Build SH4 `--dev` (falta el SDK CFW fijado en el lock); copiado a mano al USB.
+- Pendiente: lecturas reales en coche, validar escalas, recibo de paquete.
+
 > [Estado de la diagnosis E90 a 14/12/2026](ESTADO_DIAGNOSIS_E90.md). Solo hay ACK HSFZ en el coche. Sin respuesta TAS/DDE ni CAN RAW demostrado. La 0.2.14 sigue en fuentes.
 
 ## N57 0.2.13 y entrada BMW

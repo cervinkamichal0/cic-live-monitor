@@ -17,19 +17,31 @@ repositorio. Tampoco depende de Android Auto.
 
 ## Estado
 
-Desarrollo local. No instalada ni probada en vehículo.
+0.3.0 en USB para la primera prueba en coche (2026-12-20). Lectura de valores aún **no comprobada en vehículo**.
 
 | Área | Estado |
 |---|---|
 | Modelo, cálculos, caducidad, iDrive, favoritos, avisos personales | Implementados; tests host |
 | LVGL 8.3.11 proporcionado por CFW | Seis pantallas; N57 compila solo su interfaz contra el SDK compartido |
 | Módulo native CFW + renderer + recolector | Build SH4 y regresiones POSIX; ejecución QNX pendiente |
-| Transporte Tester Assistant | Implementado: HSFZ local hacia TAS F0, consulta DDE encapsulada; pruebas host y de procesos |
-| Entrega real TAS -> DDE | **Pendiente de vehículo**; no hay acceso directo de HSFZ a DDE ni fallback a esa ruta |
-| Perfil N57, unidades y cadencias | 26 señales contrastadas con EdiabasLib en host; **identidad/ruta/validación E90 pendientes** |
+| Transporte MOIP (0.3.0) | `src/moip.c`: modelo 06/F7 en `127.0.0.1:10200`. **Ruta comprobada en coche**: la DDE contesta a `1A80` (2026-12-20). Ver [MOIP y KWP](docs/MOIP_KWP.md) |
+| Perfil KWP D73N57B0 (0.3.0) | 15 señales `2C 10` generadas con `tools/kwp_catalog.py` + EdiabasLib; identidad real del coche; **escalas sin validar con lecturas reales** |
+| Transporte Tester Assistant (0.2.x) | HSFZ hacia TAS F0; en coche solo ACK HSFZ, sin respuesta DDE. Se mantiene para perfiles v2 |
+| Perfil UDS D73N57A0 (0.2.x) | 26 señales contrastadas en host; no corresponde a la DDE KWP de este E90 |
 | Registro CSV, rotación, exportación y ajustes | Implementados; tests host |
 | Build SH4 y paquete | Ver `out/receipt.json` y `docs/PROGRESS.md` |
 | Foco, PDC, rendimiento y estabilidad de coche | **Pendientes** |
+
+### Ruta actual (0.3.0): MOIP + KWP
+
+La DDE de este E90 es **D73N57B0 (DDE7.3, KWP2000)**, no la UDS D73N57A0.
+El recolector abre MOIP como modelo de diagnosis `06/F7`; F4 solo llega al
+K-CAN y F7/FA llegan al PT-CAN. Identifica con `1A 80`, lee valores con
+`2C 10 <id>` (respuesta `6C 10 <dato>`) y averías con `18 02 FF FF`. Perfil
+`N57PROFILE 3`, privado en `private/diagnosis/dde.profile`. Detalles,
+evidencias y formato en [docs/MOIP_KWP.md](docs/MOIP_KWP.md).
+
+### Ruta anterior (0.2.x): Tester Assistant
 
 La referencia de identificación `22 F1 50`, destino `12`, procede del trabajo
 `IDENT` del PRG local D73N57A0. Esto es evidencia estática, no confirmación de
