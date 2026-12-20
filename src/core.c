@@ -23,6 +23,9 @@ const N57Definition n57_definition[N57_SIGNALS] = {
 
 void n57_init(N57Model *m, int demo)
 {
+#ifdef N57_PRODUCTION
+ demo=0;
+#endif
  memset(m,0,sizeof *m);
  m->demo=demo!=0; m->units_cv=1;
  m->favorites[0]=N57_RPM; m->favorites[1]=N57_BOOST; m->favorites[2]=N57_OIL;
@@ -84,6 +87,7 @@ void n57_tick(N57Model *m,uint32_t now)
  m->history_stamp=now;
 }
 
+#ifndef N57_PRODUCTION
 void n57_demo(N57Model *m,uint32_t now)
 {
  unsigned i; double load=0.5+0.5*sin((double)(now%30000u)/4774.65);
@@ -117,12 +121,25 @@ void n57_demo(N57Model *m,uint32_t now)
  n57_derive(m,now);
 }
 
+#endif
 int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
 {
  unsigned count;
  if(!pressed) return N57_CMD_NONE;
  if(steps>24) steps=24;
  if(!steps) steps=1;
+ if(m->page==N57_DIAG_PAGE){
+  unsigned *at=m->opened_fault?&m->scroll:&m->fault_index;
+  count=m->opened_fault?m->freeze_count:m->dtc_count+1;
+  if(key==2 && m->opened_fault){m->opened_fault=0;return N57_CMD_NONE;}
+  if(key==13 || key==14 || key==9 || key==10){
+   if(key==13 || key==10){if(count)*at=*at+steps<count?*at+steps:count-1;}
+   else *at=*at>steps?*at-steps:0;
+   return N57_CMD_NONE;
+  }
+  if(key==8 && m->opened_fault){m->opened_fault=0;return N57_CMD_NONE;}
+  if(key==11 || key==12)m->opened_fault=0;
+ }
  if(key==2) {if(m->detail){m->detail=0;return N57_CMD_NONE;}return N57_CMD_EXIT;}
  if(key==8) {
   if(m->page==N57_DIAG_PAGE) return N57_CMD_DTC;

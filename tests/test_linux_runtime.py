@@ -149,7 +149,7 @@ const CicFwGfxV1 *cicfw_gfx_query(void){return &api;}
             except ProcessLookupError:pass
 
     def test_supervisor_failure_focus_and_startup_queue(self):
-        for scenario in ('failure','incompatible','focus','queue'):
+        for scenario in ('failure','focus','queue'):
             binary=self.out/('bin-'+scenario);binary.mkdir();data=self.out/('data-'+scenario)
             script='#!'+sys.executable+'\n'+'''
 import os,socket,sys,time
@@ -158,7 +158,7 @@ if len(sys.argv)>1 and sys.argv[1]=='--restore':sys.exit(0)
 base=Path(sys.argv[1]);log=Path(__file__).parent/'runs.txt'
 with log.open('a') as f:f.write('START\\n')
 if Path(__file__).parent.name=='bin-failure':sys.exit(1)
-if Path(__file__).parent.name=='bin-incompatible':sys.exit(78)
+assert sys.argv[4]=='--real'
 s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM);s.bind(str(base/'ui'));s.settimeout(.03)
 s.sendto(b'N57/1 READY',str(base/'super'))
 while True:
@@ -174,6 +174,7 @@ while True:
             subprocess.run([str(self.out/'supervisor'),str(binary),str(data),scenario],check=True,timeout=8)
             lines=(binary/'runs.txt').read_text().splitlines()
             self.assertEqual(lines.count('START'),2 if scenario=='focus' else 1,lines)
+            if scenario!='failure':self.assertIn('N57/1 LANG en',lines)
             if scenario=='queue':self.assertIn('N57/1 K 8 1 1',lines)
 
     def test_supervisor_starts_when_shmem_rejects_session_directories(self):

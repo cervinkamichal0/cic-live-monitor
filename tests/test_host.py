@@ -42,6 +42,13 @@ class CoreTests(unittest.TestCase):
         self.assertTrue(all(p.stat().st_size<=512 for p in logs))
         self.assertGreater(len(list((out/'export').glob('N57_EXPORT/export-*/session-*.csv'))),0)
 
+    def test_freeze_navigation_and_request_guard(self):
+        exe=ROOT/'out/host/test_freeze.exe'
+        exe.parent.mkdir(parents=True,exist_ok=True)
+        subprocess.run(['gcc','-std=c99','-Iinclude','tests/test_freeze.c','src/core.c',
+                        'src/profile.c','-lm','-o',str(exe)],cwd=ROOT,check=True)
+        subprocess.run([str(exe)],cwd=ROOT,check=True)
+
     def test_core(self):
         out = ROOT / 'out/host'
         out.mkdir(parents=True, exist_ok=True)

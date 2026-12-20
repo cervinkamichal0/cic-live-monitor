@@ -2,7 +2,7 @@
 #define N57_CORE_H
 #include <stddef.h>
 #include <stdint.h>
-#define N57_VERSION "0.3.6"
+#define N57_VERSION "0.3.9"
 #define N57_HISTORY 301
 #define N57_PAGES 6
 #define N57_WIRE_MAX 192
@@ -24,14 +24,14 @@ typedef struct { double value[3]; unsigned valid; uint32_t stamp; } N57Point;
 typedef struct {
  N57Sample sample[N57_SIGNALS];
  N57Point history[N57_HISTORY];
- unsigned history_head, history_count, page, selected, detail, demo, ioc_check;
+ unsigned history_head, history_count, page, selected, detail, demo;
  unsigned favorites[3], favorite_slot, units_cv, logging, log_error;
  double limits[3]; /* Personal upper limits: coolant C, oil C, relative boost bar. 0=off. */
  uint32_t history_stamp;
  double peaks[N57_SIGNALS];
  unsigned peak_valid[N57_SIGNALS];
- char identity[96], status[96], dtc[8][64];
- unsigned dtc_count;
+ char identity[96], status[96], dtc[170][64], freeze[32][64];
+ unsigned spanish, dtc_count, fault_index, freeze_count, scroll, opened_fault;
 } N57Model;
 extern const N57Definition n57_definition[N57_SIGNALS];
 void n57_init(N57Model *m, int demo);

@@ -6,61 +6,63 @@ import struct
 import sys
 import zipfile
 
-REQUIRED={'plugin.ini','n57_monitor.so','n57-render','n57-restore','n57-collect','n57-probe',
-          'dependencies.lock.json','README.md','n57-d73-ident.profile'}
+BINARIES={'n57_monitor.so','n57-render','n57-restore','n57-collect'}
+REQUIRED=BINARIES | {'plugin.ini','dependencies.lock.json','LVGL-LICENCE.txt'}
 PREFIX='plugins/n57-monitor/'
 
 def verify_renderer_link(data,soname):
-    """Reject static LVGL, wrong NEEDED or reliance on a shell's library path."""
+    """No production process may load either shared CFW UI library."""
     shoff,=struct.unpack_from('<I',data,32)
-    entsize,count,names=struct.unpack_from('<HHH',data,46)
-    sections=[struct.unpack_from('<IIIIIIIIII',data,shoff+i*entsize) for i in range(count)]
-    def string(section,offset):
-        start=section[4]+offset
-        return data[start:data.index(b'\0',start)].decode('ascii')
-    # QNX's old SH linker emits R_SH_COPY for small imported font descriptors.
-    # These are references copied by the loader, not embedded LVGL code/fonts.
-    copies=set()
+    entsize,count,_=struct.unpack_from('<HHH',data,46)
+    sections=[struct.unpack_from('<10I',data,shoff+i*entsize) for i in range(count)]
+    needed=[]
     for section in sections:
-        if section[1]==4:
-            for off in range(section[4],section[4]+section[5],12):
-                address,info,addend=struct.unpack_from('<IIi',data,off)
-                if info&255==162:copies.add(info>>8)
-    needed=[];paths=[];defined=[]
-    for section in sections:
-        if section[1]==6:
-            strings=sections[section[6]]
-            for off in range(section[4],section[4]+section[5],8):
-                tag,value=struct.unpack_from('<II',data,off)
-                if tag==1:needed.append(string(strings,value))
-                if tag in (15,29):paths+=string(strings,value).split(':')
-        if section[1]==11:
-            strings=sections[section[6]]
-            for off in range(section[4],section[4]+section[5],16):
-                name,value,size,info,other,index=struct.unpack_from('<IIIBBH',data,off)
-                symbol=string(strings,name)
-                if index and (off-section[4])//16 not in copies and (symbol.startswith('lv_') or symbol=='cicfw_lvgl_contract'):
-                    defined.append(symbol)
-    if soname not in needed or '/mnt/hbdebug/cicfw' not in paths or defined:
-        raise ValueError('Renderer must consume CFW shared LVGL with explicit runtime path')
+        if section[1]!=6:continue
+        strings=sections[section[6]]
+        for off in range(section[4],section[4]+section[5],8):
+            tag,value=struct.unpack_from('<II',data,off)
+            if tag!=1:continue
+            start=strings[4]+value
+            needed.append(data[start:data.index(b'\0',start)].decode('ascii'))
+    if not needed or any(lib==soname or 'lvgl' in lib or 'libcicfw-ui' in lib for lib in needed):
+        raise ValueError('Production requires static LVGL and no shared CFW UI')
+    return needed
+
+def check_profile(data):
+    lines=data.decode('ascii').splitlines()
+    for field in ('N57PROFILE 3','verified 1','target 12','tester f7','dtc 1802FFFF 58',
+                  'provenance b9772cfebd0a5919f6a8017e827bbee6f40980ba049d59049ee27b72661a506f'):
+        if lines.count(field)!=1:raise ValueError('Unexpected D73N57B0 profile')
+    identities=[line[9:] for line in lines if line.startswith('identity ')]
+    if len(identities)!=1 or not bytes.fromhex(identities[0]).startswith(bytes.fromhex('5a80')):
+        raise ValueError('Missing KWP identification')
 
 def verify_package(path):
     with zipfile.ZipFile(path) as z:
         names=z.namelist()
-        if len(set(names))!=len(names) or set(names)!={PREFIX+p for p in REQUIRED}|{'receipt.json'}:
-            raise ValueError('Package must contain only the independent app and receipt')
+        if 'receipt.json' not in names:raise ValueError('Missing receipt')
         receipt=json.loads(z.read('receipt.json'))
-        if set(receipt['files'])!=REQUIRED:raise ValueError('Receipt does not cover every file')
+        required=REQUIRED | ({'dde.profile'} if receipt.get('private_profile') else set())
+        if len(set(names))!=len(names) or set(names)!={PREFIX+p for p in required}|{'receipt.json'}:
+            raise ValueError('Package must contain only the independent app and receipt')
+        if set(receipt['files'])!=required:raise ValueError('Receipt does not cover every file')
+        if receipt.get('private_profile'):check_profile(z.read(PREFIX+'dde.profile'))
+        if receipt.get('lvgl_link')!='static':raise ValueError('Static LVGL required')
+        if receipt['dependencies']!=json.loads((Path(__file__).resolve().parents[1]/'dependencies.lock.json').read_text()):
+            raise ValueError('Package differs from project lock')
         for name,expected in receipt['files'].items():
             data=z.read(PREFIX+name)
             if len(data)!=expected['bytes'] or hashlib.sha256(data).hexdigest()!=expected['sha256']:
                 raise ValueError('Receipt hash/size mismatch: '+name)
-        for name in ('n57_monitor.so','n57-render','n57-restore','n57-collect','n57-probe'):
+        for name in BINARIES:
             data=z.read(PREFIX+name)
             if data[:6]!=b'\x7fELF\x01\x01' or struct.unpack_from('<H',data,18)[0]!=42:
                 raise ValueError('Not SH4 ELF32 little-endian: '+name)
             if struct.unpack_from('<H',data,16)[0]!=(3 if name.endswith('.so') else 2):
                 raise ValueError('Unexpected ELF type: '+name)
+            verify_renderer_link(data,receipt['dependencies']['lvgl']['soname'])
+            for marker in (b'--gfx-reference',b'--moip-check',b'--ioc-check',b'--ioc-link',b'--identify',b'--demo',b'ECU_IDENTIFICATION_OK',b'/usr/bin/pidin',b'DEMO',b'gfx comparison:',b'/bin/sloginfo'):
+                if marker in data:raise ValueError('Lab mode in '+name+': '+repr(marker))
         plugin=z.read(PREFIX+'plugin.ini').decode()
         metadata=plugin.splitlines()
         expected = {'id':'n57-monitor', 'name':'N57 Monitor', 'type':'native',
@@ -78,7 +80,6 @@ def verify_package(path):
             raise ValueError('Dependency lock mismatch')
         if receipt['cfw']['lvgl_contract']!=receipt['dependencies']['lvgl']['contract']:
             raise ValueError('LVGL contract mismatch')
-        verify_renderer_link(z.read(PREFIX+'n57-render'),receipt['dependencies']['lvgl']['soname'])
         if not receipt['cfw']['revision'] or receipt['cfw']['dirty_headers'] or receipt['cfw']['revision']!=receipt['dependencies']['cfw']['revision']:
             raise ValueError('Unpinned/dirty SDK')
     return receipt

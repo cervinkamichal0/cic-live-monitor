@@ -41,7 +41,7 @@ class BuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'Unpinned SDK headers'):
                 build.sdk_check(sdk)
             with self.assertRaisesRegex(ValueError,'library missing'):
-                build.sdk_check(sdk,dev=True,platform='sh4')
+                build.sdk_check(sdk,dev=True,platform='linux')
 
     def test_sdk_rejects_file_omitted_from_manifest(self):
         spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
@@ -85,6 +85,35 @@ class BuildTests(unittest.TestCase):
                 'include/cicfw/module.h':'0'*64}}))
             with self.assertRaisesRegex(ValueError,'hash'):
                 build.sdk_check(sdk,dev=True)
+
+    def test_static_source_integrity(self):
+        spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
+        build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)
+        with tempfile.TemporaryDirectory() as t:
+            with self.assertRaisesRegex(ValueError,'pinned LVGL'):
+                build.static_sources(Path(t))
+
+    def test_release_inventory_and_link_policy(self):
+        import struct
+        spec=importlib.util.spec_from_file_location('verify',ROOT/'tools/verify_package.py')
+        verify=importlib.util.module_from_spec(spec);spec.loader.exec_module(verify)
+        self.assertEqual(verify.BINARIES,{'n57_monitor.so','n57-collect','n57-render','n57-restore'})
+        self.assertNotIn('n57-d73-ident.profile',verify.REQUIRED)
+        self.assertIn('LVGL-LICENCE.txt',verify.REQUIRED)
+        # Minimal dynamic section with one DT_NEEDED entry.
+        image=bytearray(256)
+        struct.pack_into('<I',image,32,64)
+        struct.pack_into('<HHH',image,46,40,2,0)
+        struct.pack_into('<10I',image,64,0,6,0,0,144,8,1,0,0,0)
+        struct.pack_into('<10I',image,104,0,3,0,0,152,104,0,0,0,0)
+        struct.pack_into('<II',image,144,1,0)
+        for lib in ('libc.so.2','libcicfw-lvgl8.so.1','libcicfw-ui.so.1'):
+            image[152:]=lib.encode()+bytes(1)
+            if lib=='libc.so.2':
+                self.assertEqual(verify.verify_renderer_link(image,'libcicfw-lvgl8.so.1'),[lib])
+            else:
+                with self.assertRaisesRegex(ValueError,'static LVGL'):
+                    verify.verify_renderer_link(image,'libcicfw-lvgl8.so.1')
 
     def test_ui_compiles_only_plugin_sources(self):
         spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
