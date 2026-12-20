@@ -24,7 +24,7 @@ int n57_request_allowed(const unsigned char *r,unsigned n,const unsigned char *p
  if(n==3 && r[0]==0x19 && r[1]==2)return pn==2 && p[1]==2;
  /* KWP2000 DDE: 2C 10 <id16>... read by identifier -> 6C 10 data; 18 02 FFFF read DTC; 1A 80 ident. */
  if(n>=4 && !(n%2) && r[0]==0x2c && r[1]==0x10)return pn==2 && p[1]==0x10;
- if(n==4 && r[0]==0x18 && r[1]==2)return pn==2 && p[1]==2;
+ if(n==4 && r[0]==0x18 && r[1]==2)return pn==1; /* 58 NN: byte 1 is the DTC count */
  if(n==2 && r[0]==0x1a && r[1]==0x80)return pn==2 && p[1]==0x80;
  if(n<4 || r[0]!=0x2c || r[2]!=0xf3 || r[3]!=3 || pn!=4 || memcmp(r+1,p+1,3))return 0;
  if(r[1]==3)return n==4;

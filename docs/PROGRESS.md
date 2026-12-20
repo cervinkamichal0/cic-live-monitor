@@ -1,5 +1,24 @@
 # Ejecución — docs/PLAN.md
 
+## N57 0.3.3: LVGL estático en el renderer (fondo blanco)
+
+La demo LVGL de CFW se ve bien en el coche y lleva LVGL enlazado dentro;
+el N57 usaba `libcicfw-lvgl8.so.1` y salía todo blanco. `tools/build.py
+--static-lvgl <fuentes LVGL 8.3.11>` enlaza LVGL en `n57-render` (615 KB).
+Pendiente de coche.
+
+## N57 0.3.2: arranque con capacidades tardías
+
+Coche 2026-12-20 (CFW 0.8.6): `init` llega con `caps=0` y las capacidades
+llegan después; la 0.3.0 no creaba el hilo y "Abrir" volvía al menú. El hilo
+y los recursos del host se toman ahora en el primer momento con capacidades
+(init o "Abrir").
+
+## N57 0.3.1: menú mínimo
+
+El menú queda en "Abrir N57 Monitor" y la línea de estado. Se quitan la demo
+y las pruebas TAS, fondo, IPC/V850 y MOIP de las 0.2.x.
+
 ## N57 0.3.0: DDE KWP por MOIP — 2026-12-20
 
 - Evidencia en coche (logs CICD17/18/110): MOIP 06/F4 alcanza JBE, CAS y Kombi;

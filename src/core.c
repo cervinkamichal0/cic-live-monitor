@@ -47,7 +47,7 @@ int n57_sample(N57Model *m,unsigned id,double value,uint32_t stamp,unsigned sour
 int n57_valid(const N57Model *m,unsigned id,uint32_t now)
 {
  return id<N57_SIGNALS && m->sample[id].quality==N57_VALID &&
-        (uint32_t)(now-m->sample[id].stamp)<n57_definition[id].ttl;
+        (uint32_t)(now-m->sample[id].stamp)<3u*n57_definition[id].ttl;
 }
 
 static int synchronized(const N57Sample *a,const N57Sample *b)

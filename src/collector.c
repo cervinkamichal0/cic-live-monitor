@@ -228,7 +228,7 @@ int main(int argc,char **argv)
  N57Session diag;
  char path[448],ui[96],ctl[96],logdir[448],packet[N57_WIRE_MAX],status[96],identity[96];
  uint32_t now,last_log=0,last_id=0,due[N57_PROFILE_READS],dtc_generation=0;
- unsigned page=0,ready=0,valid_profile=0,next=0,cursor=0;
+ unsigned page=0,ready=0,valid_profile=0,next=0,cursor=0,failures=0;
  int fd,probe_only,demo,ioc_check,attempted=0;
  unsigned long parent;char *end;
  if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 || strlen(argv[3])>380 ||
@@ -268,6 +268,10 @@ int main(int argc,char **argv)
   int loaded;
   snprintf(path,sizeof path,"%s/%s",probe_only?argv[3]:argv[2],probe_only?"n57-d73-ident.profile":"dde.profile");
   loaded=n57_profile_load(path,&profile,status,sizeof status)==0;
+  if(!loaded && !probe_only){ /* also accept the private profile shipped in the app folder */
+   snprintf(path,sizeof path,"%s/dde.profile",argv[3]);
+   loaded=n57_profile_load(path,&profile,status,sizeof status)==0;
+  }
   valid_profile=loaded && (probe_only || profile.verified);
   fprintf(stderr,"[collector %lu] profile gate: %s\n",(unsigned long)n57_now(),
           !loaded?status:(valid_profile?"accepted":"loaded but unverified"));
@@ -333,11 +337,13 @@ int main(int argc,char **argv)
      memset(&response,0,sizeof response);
      r=n57_job_read(&diag,&profile,at,values,&response);
      due[at]=n57_now();next=(at+1u)%profile.job_count;
-     for(i=0;i<profile.count;i++)if(profile.reads[i].job==at){
-      if(!r)n57_sample(&m,profile.reads[i].signal,values[i],due[at],N57_DIAG);
-      else m.sample[profile.reads[i].signal].quality=N57_REJECTED;
-     }
-     if(r){
+     for(i=0;i<profile.count;i++)if(profile.reads[i].job==at && !r)
+      n57_sample(&m,profile.reads[i].signal,values[i],due[at],N57_DIAG);
+     failures=r?failures+1u:0u;
+     if(r && failures<3u){
+      char operation[40];snprintf(operation,sizeof operation,"diagnostic job %u (retry)",at);
+      diag_result(operation,r,&response);
+     }else if(r){failures=0;
       char operation[32];snprintf(operation,sizeof operation,"diagnostic job %u",at);
       diag_result(operation,r,&response);
       n57_session_close(&diag);ready=0;last_id=n57_now();
