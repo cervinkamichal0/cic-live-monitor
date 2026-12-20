@@ -1,5 +1,10 @@
 # Ejecución — docs/PLAN.md
 
+## N57 0.3.1: menú mínimo
+
+El menú queda en "Abrir N57 Monitor" y la línea de estado. Se quitan la demo
+y las pruebas TAS, fondo, IPC/V850 y MOIP de las 0.2.x.
+
 ## N57 0.3.0: DDE KWP por MOIP — 2026-12-20
 
 - Evidencia en coche (logs CICD17/18/110): MOIP 06/F4 alcanza JBE, CAS y Kombi;
