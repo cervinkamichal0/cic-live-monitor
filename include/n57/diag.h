@@ -5,6 +5,7 @@
 #define N57_PROFILE_READS 26
 #define N57_JOB_STEPS 2
 #define N57_REQUEST_BYTES 128
+#define N57_TAS_ADDRESS 0xf0u
 typedef struct {
  unsigned char request[N57_REQUEST_BYTES],prefix[16];
  unsigned size,prefix_size;
@@ -15,11 +16,27 @@ typedef struct {
  unsigned step_count;
 } N57Job;
 typedef struct {
+ unsigned source,target,size;
+ unsigned char bytes[N57_DIAG_BYTES];
+} N57DiagFrame;
+/* Raw UDS transport, without HSFZ framing. Context and ops remain backend-owned
+ * and valid until close. Deadlines are absolute monotonic milliseconds (uint32
+ * wrap semantics); callbacks must honor them. send: 0 sent, -1 I/O.
+ * receive: 1 frame, 0 timeout/EOF, -1 I/O. close releases this open session once.
+ * These operations run only on the owning collector thread, never the HMI. */
+typedef struct {
+ int (*send)(void *ctx,unsigned target,unsigned tester,const unsigned char *request,unsigned size,uint32_t deadline);
+ int (*receive)(void *ctx,N57DiagFrame *frame,uint32_t deadline);
+ void (*close)(void *ctx);
+} N57TransportOps;
+typedef struct {
  uintptr_t socket;
- unsigned opened,target,tester;
+ unsigned opened,target,tester,assistant; /* assistant=0: direct/raw; F0: TAS carrier */
  unsigned response_ms,pending_ms,total_ms;
+ const N57TransportOps *ops;
+ void *context;
 } N57Session;
-typedef struct { unsigned char bytes[N57_DIAG_BYTES]; unsigned size, ack, nrc; } N57Response;
+typedef struct { unsigned char bytes[N57_DIAG_BYTES]; unsigned size, ack, nrc, gateway_nrc; } N57Response;
 typedef struct {
  unsigned signal, size, offset, width, little, is_signed,job;
  unsigned char request[16], prefix[16]; unsigned prefix_size;
@@ -43,9 +60,26 @@ int n57_decode(const N57Read *r,const unsigned char *bytes,unsigned size,double 
 int n57_hex(const char *s,unsigned char *out,unsigned cap);
 /* Session is owned by one collector thread. Init once, close on every exit.
  * 4 = gateway NACK. Negative/I/O, timeout and NACK invalidate the connection. */
+/* Single localhost connection. No application write, no persistent session. */
+enum { N57_MOIP_FAILED=-1, N57_MOIP_QUIET, N57_MOIP_DATA, N57_MOIP_EOF, N57_MOIP_READ_ERROR };
+int n57_moip_check(void);
 void n57_session_init(N57Session *s);
 int n57_session_open(N57Session *s,unsigned port,unsigned target,unsigned tester);
+/* Local HSFZ carrier to Tester Assistant F0; target is the inner ECU. Only
+ * queries admitted by n57_request_allowed are wrapped; no arbitrary routine31.
+ * 4 reports assistant rejection (gateway_nrc), distinct from inner ECU nrc.
+ * Wire protocol follows C1A's native TAS client; vehicle route unvalidated. */
+int n57_session_open_tas(N57Session *s,unsigned port,unsigned target,unsigned tester);
+/* Attach an already-open raw transport. Invalid arguments leave the current
+ * session intact; success closes the previous session and retains timeouts. */
+int n57_session_attach(N57Session *s,const N57TransportOps *ops,void *context,unsigned target,unsigned tester);
 void n57_session_close(N57Session *s);
+/* MOIP (127.0.0.1:10200) as model 06/<tester>; F7 reaches the DDE in the
+ * E90 (car 2026-12-20). Raw KWP/UDS frames, read-only guard still applies. */
+extern unsigned n57_moip_port;
+int n57_session_open_moip(N57Session *s,unsigned target,unsigned tester);
+/* Optional wire trace (car diagnosis): what = "tx", "rx", or a reason. */
+extern void (*n57_diag_trace)(const char *what,const unsigned char *bytes,unsigned size);
 int n57_session_query(N57Session *s,const unsigned char *req,unsigned size,
                       const unsigned char *prefix,unsigned prefix_size,N57Response *out);
 int n57_request_allowed(const unsigned char *req,unsigned size,const unsigned char *pre,unsigned pn);

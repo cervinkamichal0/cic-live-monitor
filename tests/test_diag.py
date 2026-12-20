@@ -42,7 +42,7 @@ class DiagTests(unittest.TestCase):
                         if hold:time.sleep(hold)
                 except Exception as e: errors.append(e)
             thread=threading.Thread(target=work);thread.start()
-            result=subprocess.run([str(self.exe),'--port',str(server.getsockname()[1])],
+            result=subprocess.run([str(self.exe),'--direct-hsfz','--port',str(server.getsockname()[1])],
                                   cwd=ROOT,capture_output=True,text=True,timeout=5)
             thread.join(4)
             if errors: raise errors[0]

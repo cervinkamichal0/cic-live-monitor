@@ -22,6 +22,10 @@ int n57_request_allowed(const unsigned char *r,unsigned n,const unsigned char *p
  if(!r || !p || !n || n>N57_REQUEST_BYTES || !pn || pn>16 || p[0]!=(unsigned char)(r[0]+0x40))return 0;
  if(n==3 && r[0]==0x22)return pn==3 && !memcmp(r+1,p+1,2);
  if(n==3 && r[0]==0x19 && r[1]==2)return pn==2 && p[1]==2;
+ /* KWP2000 DDE: 2C 10 <id16>... read by identifier -> 6C 10 data; 18 02 FFFF read DTC; 1A 80 ident. */
+ if(n>=4 && !(n%2) && r[0]==0x2c && r[1]==0x10)return pn==2 && p[1]==0x10;
+ if(n==4 && r[0]==0x18 && r[1]==2)return pn==2 && p[1]==2;
+ if(n==2 && r[0]==0x1a && r[1]==0x80)return pn==2 && p[1]==0x80;
  if(n<4 || r[0]!=0x2c || r[2]!=0xf3 || r[3]!=3 || pn!=4 || memcmp(r+1,p+1,3))return 0;
  if(r[1]==3)return n==4;
  if(r[1]!=1 || n<8 || (n-4)%4)return 0;
@@ -38,7 +42,7 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
   if(len && line[len-1]!='\n' && !feof(f)){bad=1;break;}
   line[strcspn(line,"\r\n")]=0;
   if(!*line || line[0]=='#')continue;
-  if(!strcmp(line,"N57PROFILE 1") || !strcmp(line,"N57PROFILE 2")){
+  if(!strcmp(line,"N57PROFILE 1") || !strcmp(line,"N57PROFILE 2") || !strcmp(line,"N57PROFILE 3")){
    if(fields){bad=1;break;}fields|=1u;p->version=(unsigned)(line[11]-'0');
   }
   else if(sscanf(line,"target %x %c",&v,&tail)==1){if(fields&2u){bad=1;break;}p->target=v;fields|=2u;}
@@ -48,26 +52,26 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
   else if(!strncmp(line,"evidence ",9)){if(fields&32u || strlen(line+9)>=sizeof p->evidence){bad=1;break;}strcpy(p->evidence,line+9);fields|=32u;}
   else if(!strncmp(line,"identity ",9)){
    int n;if(fields&64u){bad=1;break;}n=n57_hex(line+9,p->match,sizeof p->match);
-   if(n<4 || memcmp(p->match,"\x62\xf1\x50",3)){bad=1;break;}
+   if(n<4 || memcmp(p->match,p->version==3?"\x5a\x80":"\x62\xf1\x50",p->version==3?2:3)){bad=1;break;}
    p->match_size=(unsigned)n;fields|=64u;
   } else if(!strncmp(line,"provenance ",11) || !strncmp(line,"reference ",10)){
    unsigned char tmp[64];int is_hash=!strncmp(line,"provenance ",11);
    const char *s=line+(is_hash?11:10);unsigned bit=is_hash?128u:256u;
-   if(p->version!=2 || (fields&bit) || strlen(s)!=(is_hash?64u:40u) || n57_hex(s,tmp,sizeof tmp)<0){bad=1;break;}
+   if(p->version<2 || (fields&bit) || strlen(s)!=(is_hash?64u:40u) || n57_hex(s,tmp,sizeof tmp)<0){bad=1;break;}
    strcpy(is_hash?p->provenance:p->reference,s);fields|=bit;
   } else if(!strncmp(line,"job ",4)){
    unsigned id;char name[64],req[257],pre[33];N57Job *j;int used=0,n;
-   if(p->version!=2 || p->job_count>=N57_PROFILE_READS ||
+   if(p->version<2 || p->job_count>=N57_PROFILE_READS ||
       sscanf(line,"job %u %63s %256s %32s %n",&id,name,req,pre,&used)!=4 ||
       !used || line[used] || id!=p->job_count){bad=1;break;}
    j=&p->jobs[p->job_count];strcpy(j->name,name);
    n=n57_hex(req,j->read.request,sizeof j->read.request);if(n<0){bad=1;break;}j->read.size=(unsigned)n;
    n=n57_hex(pre,j->read.prefix,sizeof j->read.prefix);if(n<0){bad=1;break;}j->read.prefix_size=(unsigned)n;
-   if(j->read.request[0]!=0x22 || !n57_request_allowed(j->read.request,j->read.size,j->read.prefix,j->read.prefix_size)){bad=1;break;}
+   if(j->read.request[0]!=(p->version==3?0x2c:0x22) || !n57_request_allowed(j->read.request,j->read.size,j->read.prefix,j->read.prefix_size)){bad=1;break;}
    ++p->job_count;
   } else if(!strncmp(line,"step ",5) || !strncmp(line,"dtc ",4)){
    unsigned id=0;char req[257],pre[33];int used=0,n,is_dtc=!strncmp(line,"dtc ",4);N57Step *a;
-   if(p->version!=2){bad=1;break;}
+   if(p->version<2){bad=1;break;}
    if(is_dtc){
     if((fields&512u) || sscanf(line,"dtc %256s %32s %n",req,pre,&used)!=2){bad=1;break;}
     fields|=512u;a=&p->dtc;
@@ -79,7 +83,7 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
    if(!used || line[used]){bad=1;break;}
    n=n57_hex(req,a->request,sizeof a->request);if(n<0){bad=1;break;}a->size=(unsigned)n;
    n=n57_hex(pre,a->prefix,sizeof a->prefix);if(n<0){bad=1;break;}a->prefix_size=(unsigned)n;
-   if(a->request[0]!=(is_dtc?0x19:0x2c) || !n57_request_allowed(a->request,a->size,a->prefix,a->prefix_size)){bad=1;break;}
+   if(a->request[0]!=(is_dtc?(p->version==3?0x18:0x19):0x2c) || (p->version==3 && !is_dtc) || !n57_request_allowed(a->request,a->size,a->prefix,a->prefix_size)){bad=1;break;}
   } else if(!strncmp(line,"read ",5) || !strncmp(line,"value ",6) || !strncmp(line,"bit ",4)){
    N57Read *r;char req[33],pre[33];int used=0,n;
    int is_bit=!strncmp(line,"bit ",4),is_value=!strncmp(line,"value ",6) || is_bit;
@@ -95,7 +99,7 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
      r->scale=1;
     }else if(sscanf(line,"value %u %u %u %u %u %u %lf %lf %n",&r->signal,&r->job,
       &r->offset,&r->width,&r->little,&r->is_signed,&r->scale,&r->add,&used)!=8 || r->job>=p->job_count){bad=1;break;}
-    if(p->version!=2 || r->job>=p->job_count){bad=1;break;}
+    if(p->version<2 || r->job>=p->job_count){bad=1;break;}
     r->size=p->jobs[r->job].read.size;r->prefix_size=p->jobs[r->job].read.prefix_size;
     memcpy(r->request,p->jobs[r->job].read.request,r->size);memcpy(r->prefix,p->jobs[r->job].read.prefix,r->prefix_size);
    }else{
@@ -109,13 +113,13 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
    }
    if(!used || line[used] || r->signal>=N57_BOOST || (seen&(1u<<r->signal)) ||
     !r->width || r->width>4 || r->offset>N57_DIAG_BYTES || r->width>N57_DIAG_BYTES-r->offset ||
-    r->offset<3 || r->little>1 || r->is_signed>1 || !isfinite(r->scale) || !isfinite(r->add) || r->scale==0){bad=1;break;}
+    r->offset<(p->version==3?2u:3u) || r->little>1 || r->is_signed>1 || !isfinite(r->scale) || !isfinite(r->add) || r->scale==0){bad=1;break;}
    seen|=1u<<r->signal;++p->count;
   }else {bad=1;break;}
  }
  if(ferror(f))bad=1;
  fclose(f);
- if(p->version==2){
+ if(p->version>=2){
   unsigned i,k;
   if((fields&384u)!=384u)bad=1;
   for(i=0;i<p->job_count;i++){

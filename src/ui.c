@@ -67,9 +67,9 @@ static void build(N57Ui *u,const N57Model *m)
  memset(u->series,0,sizeof u->series);u->chart=NULL;u->detail=NULL;u->page=m->page;u->detail_id=m->detail;
  label(u->screen,"N57",24,15,100,&lv_font_montserrat_28,TEXT);
  label(u->screen,"E90  /  3.0 DIESEL  /  245 CV",124,24,w-330,&lv_font_montserrat_14,MUTED);
- {lv_obj_t *badge=label(u->screen,m->demo?"DEMO":"DDE",w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
+ {lv_obj_t *badge=label(u->screen,m->ioc_check==3?"TCP":m->ioc_check?"IPC":(m->demo?"DEMO":"DDE"),w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
  lv_obj_set_style_text_align(badge,LV_TEXT_ALIGN_RIGHT,0);}
- for(i=0;i<N57_PAGES;i++){
+ for(i=0;!m->ioc_check && i<N57_PAGES;i++){
   int x=(int)i*w/N57_PAGES;lv_obj_t *p=panel(u->screen,x+3,h-43,w/N57_PAGES-6,39);
   lv_obj_set_style_bg_color(p,lv_color_hex(m->page==i?0x293342:BG),0);
   {lv_obj_t *t=label(p,pages[i],2,10,w/N57_PAGES-10,&lv_font_montserrat_14,m->page==i?AMBER:MUTED);
@@ -113,11 +113,16 @@ static void build(N57Ui *u,const N57Model *m)
   label(u->screen,"Escala normalizada 0-100%  /  ventana de 5 minutos",26,top+23,w-52,&lv_font_montserrat_14,MUTED);
  }else if(m->page==N57_DIAG_PAGE){
   lv_obj_t *p=panel(u->screen,24,top,w-48,bottom-top-8);
-  label(p,"CENTRALITA MOTOR",18,15,w-84,&lv_font_montserrat_14,AMBER);
+  label(p,m->ioc_check==3?"PRUEBA MOIP / TCP LOCAL":m->ioc_check==2?"CONEXION V850 / CH3 + CH4":m->ioc_check?"PRUEBA IPC / V850":"CENTRALITA MOTOR",18,15,w-84,&lv_font_montserrat_14,AMBER);
   label(p,m->identity,18,43,w-84,&lv_font_montserrat_20,TEXT);
-  label(p,"Pulsar iDrive: leer averias (solo lectura)",18,81,w-84,&lv_font_montserrat_14,MUTED);
-  if(!m->dtc_count)label(p,"Sin lectura de averias realizada",18,124,w-84,&lv_font_montserrat_20,MUTED);
-  for(i=0;i<m->dtc_count && i<8;i++)label(p,m->dtc[i],18,108+(int)i*25,w-84,&lv_font_montserrat_20,TEXT);
+  if(m->ioc_check){
+   label(p,m->ioc_check==3?"Sin envio de datos. MOST y DDE sin verificar.":m->ioc_check==2?"Solo observacion. Sin prueba CAN ni consulta a la DDE.":"Comprobacion del nodo. Sin consulta a la DDE.",18,81,w-84,&lv_font_montserrat_14,MUTED);
+   label(u->screen,"Atras: volver al menu",24,h-33,w-48,&lv_font_montserrat_14,MUTED);
+  }else{
+   label(p,"Pulsar iDrive: leer averias (solo lectura)",18,81,w-84,&lv_font_montserrat_14,MUTED);
+   if(!m->dtc_count)label(p,"Sin lectura de averias realizada",18,124,w-84,&lv_font_montserrat_20,MUTED);
+   for(i=0;i<m->dtc_count && i<8;i++)label(p,m->dtc[i],18,108+(int)i*25,w-84,&lv_font_montserrat_20,TEXT);
+  }
  }else {
   const char *items[7];char limits[3][96];items[0]=m->units_cv?"Potencia: CV":"Potencia: kW";
   items[1]=m->logging?"Registro CSV: activado":"Registro CSV: desactivado";
@@ -150,6 +155,29 @@ static void build(N57Ui *u,const N57Model *m)
   label(p,"Arriba/abajo: indicador   Der: asignar favorito   Izq: cambiar hueco",20,bottom-top-67,w-88,&lv_font_montserrat_14,MUTED);
  }
 }
+/* FNV-1a over everything build() draws that is not refreshed in place. */
+static unsigned long mix(unsigned long h,const void *p,size_t n)
+{const unsigned char *b=p;while(n--){h^=*b++;h*=16777619UL;h&=0xffffffffUL;}return h;}
+static unsigned long build_key(const N57Model *m)
+{
+ unsigned long h=2166136261UL;unsigned i;
+ h=mix(h,&m->page,sizeof m->page);h=mix(h,&m->detail,sizeof m->detail);
+ h=mix(h,&m->selected,sizeof m->selected);h=mix(h,&m->demo,sizeof m->demo);
+ h=mix(h,&m->ioc_check,sizeof m->ioc_check);
+ h=mix(h,m->favorites,sizeof m->favorites);h=mix(h,&m->favorite_slot,sizeof m->favorite_slot);
+ h=mix(h,&m->units_cv,sizeof m->units_cv);h=mix(h,&m->logging,sizeof m->logging);
+ h=mix(h,m->limits,sizeof m->limits);h=mix(h,m->identity,strlen(m->identity));
+ h=mix(h,&m->dtc_count,sizeof m->dtc_count);
+ for(i=0;i<m->dtc_count && i<8;i++)h=mix(h,m->dtc[i],strlen(m->dtc[i]));
+ if(m->detail && m->selected<N57_SIGNALS){
+  h=mix(h,&m->peak_valid[m->selected],sizeof(unsigned));h=mix(h,&m->peaks[m->selected],sizeof(double));
+  h=mix(h,&m->sample[m->selected].source,sizeof(unsigned));
+ }
+ return h;
+}
+static void set_text(lv_obj_t *o,const char *s){if(strcmp(lv_label_get_text(o),s))lv_label_set_text(o,s);}
+static void set_color(lv_obj_t *o,unsigned rgb)
+{lv_color_t c=lv_color_hex(rgb);if(lv_obj_get_style_text_color(o,0).full!=c.full)lv_obj_set_style_text_color(o,c,0);}
 int n57_ui_init(N57Ui *u,int w,int h)
 {
  memset(u,0,sizeof *u);if(w<640 || h<400 || w>2048 || h>1024)return -1;
@@ -162,14 +190,19 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
 {
  unsigned i;char b[128];
  /* Settings, diagnosis and detail contain selection/identity text: rebuild on update. */
- if(u->page!=m->page || u->detail_id!=m->detail || m->page>=N57_DIAG_PAGE || m->detail)build(u,m);
- /* Resolve newly built geometry before fitting text or updating chart points. */
- lv_obj_update_layout(u->screen);
- lv_label_set_text(u->status,m->status);
+ {
+  /* Rebuilding repaints the whole 1280x480 overlay: only when its content changed. */
+  unsigned long key=build_key(m);
+  if(u->page!=m->page || u->detail_id!=m->detail || u->key!=key){
+   build(u,m);u->key=key;u->chart_key=0;u->needle_value[0]=u->needle_value[1]=-1;
+   /* Resolve newly built geometry before fitting text or updating chart points. */
+   lv_obj_update_layout(u->screen);
+  }
+ }
  {
   unsigned alert=n57_alert(m,now);
-  if(alert)lv_label_set_text(u->status,alert&1u?"AVISO PERSONAL / refrigerante":(alert&2u?"AVISO PERSONAL / aceite":"AVISO PERSONAL / turbo"));
-  lv_obj_set_style_text_color(u->status,lv_color_hex(alert?0xff6464:MUTED),0);
+  set_text(u->status,alert?(alert&1u?"AVISO PERSONAL / refrigerante":(alert&2u?"AVISO PERSONAL / aceite":"AVISO PERSONAL / turbo")):m->status);
+  set_color(u->status,alert?0xff6464:MUTED);
  }
  for(i=0;i<N57_SIGNALS;i++)if(u->values[i]){
   if(n57_valid(m,i,now)){
@@ -178,8 +211,9 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
     snprintf(b,sizeof b,i==N57_RPM?"%.0f":"%.2f",value);
    else if(i==N57_REGEN)snprintf(b,sizeof b,"%s",value>=0.5?"Activa":"Inactiva");
    else snprintf(b,sizeof b,(i==N57_BOOST || i==N57_CORR1 || (i>=N57_CORR2 && i<=N57_CORR6))?"%.2f %s":"%.0f %s",value,n57_display_unit(m,i));
-   lv_obj_set_style_text_color(u->values[i],lv_color_hex(i==N57_POWER?AMBER:TEXT),0);
-  }else {strcpy(b,"--");lv_obj_set_style_text_color(u->values[i],lv_color_hex(MUTED),0);}
+   set_color(u->values[i],i==N57_POWER?AMBER:TEXT);
+  }else {strcpy(b,"--");set_color(u->values[i],MUTED);}
+  if(!strcmp(lv_label_get_text(u->values[i]),b))continue; /* unchanged: no repaint, no refit */
   lv_label_set_text(u->values[i],b);
   {
    const lv_font_t *font=u->value_fonts[i];lv_point_t size;unsigned f;
@@ -189,14 +223,28 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
     if(size.x<=lv_obj_get_width(u->values[i]) || f==4)break;
     if(smaller[f]->line_height<font->line_height)font=smaller[f];
    }
-   lv_obj_set_style_text_font(u->values[i],font,0);
+   if(lv_obj_get_style_text_font(u->values[i],0)!=font)lv_obj_set_style_text_font(u->values[i],font,0);
   }
  }
  if(u->gauge[0]){
-  u->needle[0]->opa=n57_valid(m,N57_RPM,now)?LV_OPA_COVER:LV_OPA_TRANSP;
-  u->needle[1]->opa=n57_valid(m,N57_BOOST,now)?LV_OPA_COVER:LV_OPA_TRANSP;
-  lv_meter_set_indicator_value(u->gauge[0],u->needle[0],n57_valid(m,N57_RPM,now)?(int)m->sample[N57_RPM].value:0);
-  lv_meter_set_indicator_value(u->gauge[1],u->needle[1],n57_valid(m,N57_BOOST,now)?(int)(m->sample[N57_BOOST].value*100):0);
+  unsigned g;
+  for(g=0;g<2;g++){
+   unsigned id=g?N57_BOOST:N57_RPM;int valid=n57_valid(m,id,now);
+   int value=valid?(g?(int)(m->sample[id].value*100):(int)m->sample[id].value):0;
+   lv_opa_t opa=valid?LV_OPA_COVER:LV_OPA_TRANSP;
+   /* encode visibility in the cache so hiding a needle also repaints */
+   int cached=valid?value:-2;
+   if(u->needle_value[g]==cached)continue;
+   u->needle_value[g]=cached;u->needle[g]->opa=opa;
+   lv_meter_set_indicator_value(u->gauge[g],u->needle[g],value);
+   lv_obj_invalidate(u->gauge[g]);
+  }
+ }
+ if(u->chart){
+  unsigned long ck=mix(mix(2166136261UL,&m->history_stamp,sizeof m->history_stamp),&m->history_count,sizeof m->history_count);
+  ck=mix(ck,m->favorites,sizeof m->favorites);
+  if(ck==u->chart_key)return;
+  u->chart_key=ck;
  }
  if(u->chart){
   unsigned series,j;

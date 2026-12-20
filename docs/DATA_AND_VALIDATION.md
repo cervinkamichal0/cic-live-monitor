@@ -67,9 +67,15 @@ un entero big-endian como 0/1. Rechaza máscara cero, varios bits o fuera del an
 `dtc`: lectura 19 02 con máscara específica del perfil. Es opcional; sin ella
 la lectura de averías queda deshabilitada, también para perfiles v1 antiguos.
 
-La sesión HSFZ usa F4 como tester: EdiabasLib convierte el F1 del telegrama
+La sesión TAS sobre HSFZ usa F4 como tester: EdiabasLib convierte el F1 del telegrama
 BMW-FAST a su tester ENET (F4 por defecto). DDE candidata: 12. Esto no demuestra
-enrutamiento desde CIC al motor. Plazos: respuesta/conexión 2 s, pending 5 s,
+enrutamiento desde CIC al motor. El portador apunta a Tester Assistant F0;
+ECU12 queda dentro de `31 01 0F 0B + target + length_BE16 + UDS`. Solo se
+envuelve una consulta ya admitida por la allowlist y no hay fallback directo.
+El retorno positivo exige `71 01 0F 0B + ECU + length_BE16 + UDS`, sin bytes
+sobrantes. NRC exterior31 se informa como fallo del gateway (rc4, gateway_nrc),
+distinto del NRC interior de la ECU (rc1, nrc). Ambos pending respetan el techo
+total. Plazos: respuesta/conexión 2 s, pending 5 s,
 techo total por intercambio 15 s. Alive recibe 13 sin prolongar esos plazos.
 NACK es un fallo de gateway, diferente de NRC de ECU. Fallo de trabajo invalida
 las señales, cierra sesión y exige identificar de nuevo antes de reconstruir.
@@ -115,6 +121,7 @@ una identidad desconocida ni instala un perfil automáticamente.
 |---|---|---|
 | Núcleo y almacenaje | GCC host, asserts y unittest | Implementado |
 | HSFZ | Servidor simulado, fragmentación/ACK/NRC/pending | Implementado |
+| Tester Assistant F0 | Envoltorio nativo contrastado y servidor sintético; NRC, plazos, ECU, longitud | Implementado en 0.2.3; entrega real pendiente |
 | Trabajos PRG | EdiabasLib fijada, BESTDIS, catálogo privado, comparación nativa | 26 señales, 224 comparaciones host (2026-12-04) |
 | Pantallas | LVGL real, capturas 1280×480 y 800×480 | Implementado |
 | Ciclo de vida POSIX | Procesos reales, huérfanos, foco rápido, IPC saturado | Tests Linux |

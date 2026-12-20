@@ -142,16 +142,24 @@ def package(binaries,sdk,sdk_info):
                         (ROOT/'dependencies.lock.json','dependencies.lock.json'),(ROOT/'README.md','README.md'),
                         (ROOT/'profiles/n57-d73-ident.profile','n57-d73-ident.profile')]:
         shutil.copyfile(source,target/name)
-    receipt={'app':'N57 Monitor','version':'0.2.0','state':'BUILD_ONLY_NOT_VEHICLE_VALIDATED',
+    fields = dict(line.split('=', 1) for line in (target/'plugin.ini').read_text().splitlines() if '=' in line)
+    version = fields['version']
+    if f'#define N57_VERSION "{version}"' not in (ROOT/'include/n57/core.h').read_text():
+        raise ValueError('N57_VERSION differs from plugin.ini')
+    receipt={'app':'N57 Monitor','version':version,'menu':fields['menu'],'state':'BUILD_ONLY_NOT_VEHICLE_VALIDATED',
+             'diagnosis_transport':'TAS_F0_OVER_LOCAL_HSFZ_ROUTE_NOT_VEHICLE_VALIDATED',
+             'ioc_check':'PASSIVE_NODE_STAT_TDA_CODING_SLOG',
+             'ioc_link':'PASSIVE_STAT_AND_ROOT_FDS',
              'cfw':sdk_info,'dependencies':LOCK,'files':{p.name:{'bytes':p.stat().st_size,'sha256':sha(p)} for p in sorted(target.iterdir())}}
     (ROOT/'out/receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
-    with zipfile.ZipFile(ROOT/'out/n57-monitor-0.2.0-cfw.zip','w',zipfile.ZIP_DEFLATED) as z:
+    package_path=ROOT/f'out/n57-monitor-{version}-cfw.zip'
+    with zipfile.ZipFile(package_path,'w',zipfile.ZIP_DEFLATED) as z:
         for p in sorted(target.iterdir()):
             info=zipfile.ZipInfo('plugins/n57-monitor/'+p.name,(1980,1,1,0,0,0));info.create_system=3
             info.external_attr=(0o100755 if p.name in binaries else 0o100644)<<16
             z.writestr(info,p.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
         z.write(ROOT/'out/receipt.json','receipt.json')
-    print('Package:',ROOT/'out/n57-monitor-0.2.0-cfw.zip')
+    print('Package:',package_path)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--host-test',action='store_true')
@@ -172,14 +180,14 @@ def main():
         for ppm in (ROOT/'out/preview').glob('*.ppm'):png_from_ppm(ppm)
     elif args.sh4:
         ipc=c.compile(ROOT/'src/ipc.c',common)
-        profile=c.compile(ROOT/'src/profile.c',common);transport=c.compile(ROOT/'src/transport.c',common)
+        profile=c.compile(ROOT/'src/profile.c',common);transport=c.compile(ROOT/'src/transport.c',common);moip=c.compile(ROOT/'src/moip.c',common)
         storage=c.compile(ROOT/'src/storage.c',common)
         control=c.compile(ROOT/'src/control.c',common)
         runtime=c.compile(ROOT/'src/renderer.c',[*flags,*common])
         binaries={'n57-render':c.link('n57-render',[*objs,core,control,ipc,storage,runtime],[*lvgl,'-lm','-lsocket']),
                   'n57-restore':c.link('n57-restore',[c.compile(ROOT/'src/restore.c',common)]),
-                  'n57-collect':c.link('n57-collect',[core,control,ipc,storage,profile,transport,c.compile(ROOT/'src/collector.c',common)],['-lm','-lsocket']),
-                  'n57-probe':c.link('n57-probe',[core,profile,transport,c.compile(ROOT/'tools/probe.c',common)],['-lm','-lsocket'])}
+                  'n57-collect':c.link('n57-collect',[core,control,ipc,storage,profile,transport,moip,c.compile(ROOT/'src/collector.c',common)],['-lm','-lsocket']),
+                  'n57-probe':c.link('n57-probe',[core,profile,transport,moip,c.compile(ROOT/'tools/probe.c',common)],['-lm','-lsocket'])}
         module=c.compile(ROOT/'src/module.c',[*common,'-fPIC'])
         binaries['n57_monitor.so']=c.link('n57_monitor.so',[module,ipc,core],['-shared','-Wl,-z,defs','-lsocket','-lm'])
         from verify_package import verify_renderer_link

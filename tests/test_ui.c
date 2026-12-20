@@ -68,6 +68,23 @@ int main(int argc,char **argv){
  n57_ui_update(&ui,&m,3000);lv_refr_now(display);assert(has_text(ui.screen,"--"));
  assert(ui.needle[0]->opa==LV_OPA_TRANSP);
  snprintf(name,sizeof name,"out/preview/missing-%u.ppm",width);image(name);
+ m.page=N57_DIAG_PAGE;m.ioc_check=1;
+ strcpy(m.identity,"/dev/ipc/ioc/ch3");strcpy(m.status,"Canal 3 visible / entrega a DDE pendiente");
+ n57_ui_update(&ui,&m,0);lv_refr_now(display);
+ assert(has_text(ui.screen,"PRUEBA IPC / V850"));assert(has_text(ui.screen,m.identity));
+ assert(has_text(ui.screen,m.status));assert(!has_text(ui.screen,"Pulsar iDrive: leer averias (solo lectura)"));
+ m.ioc_check=2;strcpy(m.identity,"CH3 visible / CH4 visible");
+ strcpy(m.status,"Root: ambos canales abiertos");
+ n57_ui_update(&ui,&m,0);lv_refr_now(display);
+ assert(has_text(ui.screen,"CONEXION V850 / CH3 + CH4"));assert(has_text(ui.screen,m.status));
+ assert(has_text(ui.screen,m.identity));
+ snprintf(name,sizeof name,"out/preview/link-%u.ppm",width);image(name);
+ m.ioc_check=3;strcpy(m.identity,"TCP local conectado y cerrado");
+ strcpy(m.status,"Datos recibidos / protocolo sin confirmar");
+ n57_ui_update(&ui,&m,0);lv_refr_now(display);
+ assert(has_text(ui.screen,"PRUEBA MOIP / TCP LOCAL"));assert(has_text(ui.screen,m.identity));
+ assert(has_text(ui.screen,m.status));assert(!has_text(ui.screen,"Pulsar iDrive: leer averias (solo lectura)"));
+ snprintf(name,sizeof name,"out/preview/moip-%u.ppm",width);image(name);
  n57_ui_finish(&ui);lv_disp_remove(display);free(draw);free(pixels);
  puts("ui: real LVGL, six views, demo label, current/stale data, bounds OK");return 0;
 }

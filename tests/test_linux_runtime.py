@@ -20,7 +20,7 @@ class RuntimeTests(unittest.TestCase):
         cls.temp=tempfile.TemporaryDirectory(prefix='n57-integration-')
         cls.out=Path(cls.temp.name)
         subprocess.run(['gcc','-std=gnu99','-D_POSIX_C_SOURCE=200809L','-I'+str(ROOT/'include'),
-                        *[str(ROOT/'src'/s) for s in ('core.c','control.c','ipc.c','profile.c','transport.c','storage.c','collector.c')],
+                        *[str(ROOT/'src'/s) for s in ('core.c','control.c','ipc.c','profile.c','transport.c','moip.c','storage.c','collector.c')],
                         '-lm','-o',str(cls.out/'n57-collect')],check=True)
         sdk=Path(os.environ.get('CFW_SDK_DIR','/cfw'))
         subprocess.run(['gcc','-std=gnu99','-D_POSIX_C_SOURCE=200809L','-I'+str(ROOT/'include'),
@@ -176,7 +176,77 @@ while True:
             self.assertEqual(lines.count('START'),2 if scenario=='focus' else 1,lines)
             if scenario=='queue':self.assertIn('N57/1 K 8 1 1',lines)
 
+    def test_supervisor_starts_when_shmem_rejects_session_directories(self):
+        # CIC /tmp points at /dev/shmem. Reproduce the failed mkdir boundary
+        # seen before IPC/spawn in the 0.2.4 car logs, rather than testing LVGL.
+        shim=self.out/'deny_shmem.c'
+        shim.write_text('''#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <sys/stat.h>
+#include <errno.h>
+#include <string.h>
+int mkdir(const char *p, mode_t mode) {
+    int (*next)(const char *, mode_t) = dlsym(RTLD_NEXT, "mkdir");
+    if (!strncmp(p,"/tmp/n57-",9) && p[9]>='0' && p[9]<='9') {
+        errno=ENOSYS; return -1;
+    }
+    return next(p,mode);
+}
+''')
+        library=self.out/'deny_shmem.so'
+        subprocess.run(['gcc','-shared','-fPIC',str(shim),'-ldl','-o',str(library)],check=True)
+        binary=self.out/'bin-shmem';binary.mkdir();data=self.out/'data-shmem'
+        (binary/'n57-render').write_text('#!'+sys.executable+'\n'+'''
+import socket,sys,time
+from pathlib import Path
+base=Path(sys.argv[1])
+(Path(__file__).parent/'session.txt').write_text(str(base))
+s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM);s.bind(str(base/'ui'))
+while True:
+    s.sendto(b'N57/1 ALIVE',str(base/'super'));time.sleep(.03)
+''')
+        (binary/'n57-render').chmod(0o755)
+        (binary/'n57-collect').write_text('#!'+sys.executable+'\nimport time\ntime.sleep(10)\n')
+        (binary/'n57-collect').chmod(0o755)
+        result=subprocess.run([str(self.out/'supervisor'),str(binary),str(data),'shmem'],
+                              env=dict(os.environ,LD_PRELOAD=str(library)),
+                              capture_output=True,text=True,timeout=8)
+        self.assertEqual(result.returncode,0,result.stderr)
+        session=Path((binary/'session.txt').read_text())
+        self.assertEqual(session.parent,data)
+        self.assertFalse(session.exists(),'private IPC directory not removed on shutdown')
+
+    def test_moip_session(self):
+        session=self.out/'moip';session.mkdir()
+        with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as ui, socket.socket() as server, socket.socket() as hsfz:
+            ui.bind(str(session/'ui'));ui.settimeout(2)
+            for listener,port in [(server,10200),(hsfz,6801)]:
+                listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+                listener.bind(('127.0.0.1',port));listener.listen(2);listener.settimeout(2)
+            args=[str(self.out/'n57-collect'),str(session),str(session),str(session),'--moip-check',str(os.getpid())]
+            with subprocess.Popen(args,stderr=subprocess.PIPE) as process:
+                try:
+                    conn,_=server.accept()
+                    with conn:
+                        conn.settimeout(2)
+                        conn.sendall(b'fixture')
+                        self.assertEqual(conn.recv(1),b'')
+                    ui.sendto(b'N57/1 C 1 DTC',str(session/'ctl'))
+                    packets=[ui.recv(256) for _ in range(64)]
+                    self.assertIn(b'N57/1 I TCP local conectado y cerrado',packets)
+                    self.assertIn(b'N57/1 T Datos recibidos / protocolo sin confirmar',packets)
+                    for listener in (server,hsfz):
+                        listener.settimeout(.2)
+                        with self.assertRaises(socket.timeout):listener.accept()
+                finally:
+                    process.terminate()
+                    log=process.communicate(timeout=3)[1]
+                self.assertEqual(log.count(b'[moip] tcp_connected=1'),1)
+                self.assertIn(b'app_tx=0',log)
+                self.assertNotIn(b'fixture',log)
+
     def test_identification_mode_never_reads_dtc(self):
+        from test_jobs import receive,frame
         session=self.out/'identify';session.mkdir()
         data=self.out/'data';data.mkdir(exist_ok=True)
         (data/'n57-d73-ident.profile').write_text((ROOT/'profiles/n57-d73-ident.profile').read_text())
@@ -189,9 +259,8 @@ while True:
                 try:c,_=server.accept()
                 except socket.timeout:continue
                 with c:
-                    payload=c.recv(64);requests.append(payload[8:])
-                    body=bytes.fromhex('12f462f150010203')
-                    c.sendall(struct.pack('>IH',len(body),1)+body)
+                    requests.append(receive(c))
+                    c.sendall(frame(1,bytes.fromhex('f0f471010f0b12000662f150010203')))
         thread=threading.Thread(target=responder,daemon=True);thread.start()
         process=subprocess.Popen([str(self.out/'n57-collect'),str(session),str(data),str(data),'--identify',str(os.getpid())],stdout=subprocess.DEVNULL)
         try:
@@ -201,7 +270,7 @@ while True:
                 except socket.timeout:pass
             self.assertTrue(requests,'identification query was not sent')
             for _ in range(3):ui.sendto(b'N57/1 C 1 DTC',str(session/'ctl'));time.sleep(.1)
-            self.assertEqual(requests,[bytes.fromhex('22f150')])
+            self.assertEqual(requests,[(1,bytes.fromhex('f4f031010f0b12000322f150'))])
         finally:
             process.terminate();process.wait(timeout=4);done.set();thread.join(2);server.close();ui.close()
 
@@ -226,13 +295,15 @@ while True:
                             try:kind,body=receive(c)
                             except socket.timeout:continue
                             except EOFError:break
-                            self.assertEqual(kind,1);self.assertEqual(body[:2],bytes.fromhex('f412'))
-                            q=body[2:].hex();sequence.append(q);requests.append((connection,q))
+                            self.assertEqual(kind,1);self.assertEqual(body[:7],bytes.fromhex('f4f031010f0b12'))
+                            self.assertEqual(struct.unpack('>H',body[7:9])[0],len(body)-9)
+                            q=body[9:].hex();sequence.append(q);requests.append((connection,q))
                             answers={'22f150':'62f150010203','2c03f303':'6c03f303',
                                      '2c01f3031234010212350102':'6c01f303','22f303':'62f303177004b0',
                                      '19020c':'5902ff1234560c'}
                             self.assertIn(q,answers)
-                            c.sendall(frame(1,bytes.fromhex('12f4'+answers[q])))
+                            answer=bytes.fromhex(answers[q])
+                            c.sendall(frame(1,bytes.fromhex('f0f471010f0b12')+struct.pack('>H',len(answer))+answer))
                             if connection==0 and q=='22f303':break
                         self.assertEqual(sequence[:4],['22f150','2c03f303','2c01f3031234010212350102','22f303'])
             except Exception as e:errors.append(e)

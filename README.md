@@ -24,7 +24,8 @@ Desarrollo local. No instalada ni probada en vehículo.
 | Modelo, cálculos, caducidad, iDrive, favoritos, avisos personales | Implementados; tests host |
 | LVGL 8.3.11 proporcionado por CFW | Seis pantallas; N57 compila solo su interfaz contra el SDK compartido |
 | Módulo native CFW + renderer + recolector | Build SH4 y regresiones POSIX; ejecución QNX pendiente |
-| Transporte HSFZ local para medición | Sesión persistente, alive/NACK/pending y trabajos dinámicos; servidor simulado y procesos Linux |
+| Transporte Tester Assistant | Implementado: HSFZ local hacia TAS F0, consulta DDE encapsulada; pruebas host y de procesos |
+| Entrega real TAS -> DDE | **Pendiente de vehículo**; no hay acceso directo de HSFZ a DDE ni fallback a esa ruta |
 | Perfil N57, unidades y cadencias | 26 señales contrastadas con EdiabasLib en host; **identidad/ruta/validación E90 pendientes** |
 | Registro CSV, rotación, exportación y ajustes | Implementados; tests host |
 | Build SH4 y paquete | Ver `out/receipt.json` y `docs/PROGRESS.md` |
@@ -32,8 +33,19 @@ Desarrollo local. No instalada ni probada en vehículo.
 
 La referencia de identificación `22 F1 50`, destino `12`, procede del trabajo
 `IDENT` del PRG local D73N57A0. Esto es evidencia estática, no confirmación de
-la centralita instalada ni del enrutamiento del servidor CIC. El tester F4 sigue
-el prototipo HSFZ existente y debe contrastarse en vehículo.
+la centralita instalada. Desde 0.2.3, el recolector usa la ruta elegida de
+**Tester Assistant**: el portador HSFZ local envía a F0 un envoltorio
+`31 01 0F 0B + ECU + longitud BE16 + consulta`. La DDE 12 es destino interior.
+Se extrae únicamente una respuesta TAS válida y se aplican las comprobaciones
+de ECU, DID, NRC y plazos a la respuesta interior. El NRC del asistente se
+informa separado del NRC DDE. La allowlist interior no cambia; no se admite
+ejecutar rutinas 31 arbitrarias.
+
+HmiMain contiene un cliente nativo que usa ese protocolo y el proxy F0. Esto
+no prueba todavía que el portador HSFZ alcance ese asistente en el E90 ni que
+la respuesta vuelva al tester F4. **0.2.3 es candidato de ensayo**, sin prueba
+real de adquisición. Los tests sintéticos no sustituyen esa comprobación.
+Ver [investigación del transporte](docs/TRANSPORT_IMPLEMENTATION.md).
 
 La compatibilidad depende del perfil de software CIC, no solo del año del coche.
 El SDK CFW actual no ofrece teclas/foco normalizados en perfiles C13 sin
@@ -78,7 +90,7 @@ python tools/build.py --sh4
 ```
 
 `QNX_HOST` y `QNX_TARGET` permiten cambiar la ubicación del toolchain.
-El SDK CFW 0.7 (`out/sdk` o el ZIP SDK extraído) incluye LVGL 8.3.11
+El SDK CFW fijado en dependencies.lock.json (`out/sdk` o el ZIP SDK extraído) incluye LVGL 8.3.11
 compilado, cabeceras, configuración y manifiesto con hashes. `--sdk` acepta ese
 SDK exportado; no hace falta el checkout CFW. N57 no descarga ni compila fuentes
 LVGL y no distribuye una copia del motor ni un `lv_conf.h` propio.
@@ -91,7 +103,7 @@ antiguo del compilador QNX. Las pruebas de red solo usan un servidor simulado lo
 
 ## Instalación mediante CFW
 
-El build genera `out/n57-monitor-0.2.0-cfw.zip` con:
+El build genera `out/n57-monitor-0.2.13-cfw.zip` con:
 
 ```text
 plugins/n57-monitor/plugin.ini
@@ -102,16 +114,48 @@ plugins/n57-monitor/n57-collect
 plugins/n57-monitor/n57-probe
 ```
 
-Extraer en USB y usar **Apps → Gestionar apps** de CFW. No se crea un autorun,
+Copia la carpeta `plugins` a la raíz del USB. Debe quedar `plugins/n57-monitor/plugin.ini`. Si ya hay otras apps conserva sus carpetas. Para actualizar sustituye la carpeta de N57 completa. En CFW 0.8.5 usa **CD/Multimedia → Apps → Gestionar apps**. Selecciona + N57 Monitor o, si ya está instalado, N57 Monitor → Actualizar a 0.2.13. Espera al resultado y reinicia el CIC si CFW lo solicita. Para abrirlo vuelve a Apps.
+
+En el laboratorio [feature/native-hmi](https://github.com/josemalm32/cic-plugin-framework/blob/c27259a/docs/rutas-hmi.md) el descriptor pide **Info vehículo → N57 Monitor**. Se gestiona desde Ajustes CFW. El XML y el manifiesto BMW se generan en el framework antes del arranque. Copiar el plugin al USB por sí solo no registra esta entrada. Sin acceso directo disponible se puede abrir desde las opciones de la instalación en el gestor experimental. El plugin conserva `autostart=0` y la ABI 4. La integración con el destino BMW en vehículo queda pendiente.
+
+No se crea un autorun,
 no se instala nada en flash y el build nunca copia a un USB físico.
-CFW debe aportar la ABI 3 y las capacidades gráficas, teclas y visibilidad.
+CFW debe aportar la ABI 4 y las capacidades gráficas, teclas y visibilidad.
 Los perfiles sin esas capacidades presentan el error antes de entrar al overlay.
 Actualizar una biblioteca native ya cargada exige reiniciar CFW/HmiMain según
 el procedimiento del framework; no se descarga código vivo.
 
-Menú de la app: instrumentos reales, demostración e identificación de DDE.
+El menú incluye dos pruebas por separado:
+
+- **Prueba TAS / HSFZ: identificar DDE**. Envía una sola consulta de identificación
+  por apertura usando el perfil de solo lectura incluido. El log distingue ACK,
+  NACK y respuestas de TAS y de la DDE. Sal y vuelve a entrar para repetirla.
+- **Prueba IPC / V850: comprobar canal 3**. Consulta los metadatos de
+  `/dev/ipc/ioc/ch3` y registra también el estado de los canales 2, 5 y 6.
+  La presencia del nodo comprueba su visibilidad desde QNX. La entrega de
+  diagnosis por esta vía sigue pendiente. La prueba no abre los dispositivos.
+
+- **Conexion V850: CH3 + CH4 (pasiva)**. Comprueba los dos nodos y busca
+  los nombres completos en los descriptores de CicHighEceUsaRoot mediante
+  pidin. Una captura por apertura. Atrás vuelve al menú. Si pidin no expone
+  las rutas, la apertura queda sin verificar. Consultar las líneas [ioc-link]
+  del registro CFW. No se abre ningún canal del IOC ni se usa TAS o la DDE.
+
 Los procesos auxiliares solo se lanzan desde el módulo CFW y comprueban la
 identidad de su proceso padre. Si desaparece HmiMain, salen sin continuar la sesión.
+
+CFW reúne el módulo, el collector, el renderer y la recuperación en
+`logs/n57-monitor/plugin.log`. La exportación genérica deja el fichero en
+`CFWLOGS/n57-monitor/plugin.log` en el USB.
+En diagnosis se registran el motivo de aceptación o bloqueo del perfil, la
+conexión local, las tramas enviadas y recibidas, el ACK/NACK HSFZ y el resultado
+de TAS y de la DDE por separado. Los errores de trabajos en vivo y el resultado
+de la lectura de averías aparecen en el mismo fichero.
+
+**Prueba de fondo (sin diagnosis)** muestra la referencia oscura del instalador
+durante seis segundos y pasa al cuadro del N57 en modo demo. Ambas pantallas
+usan fotogramas completos y la misma capa. El log anota el color del primer
+píxel y el resultado que devolvió CFW al presentar cada fase. BACK sale.
 
 ## Manejo
 
@@ -146,6 +190,23 @@ de la unidad elegida para mostrar. La app no borra datos privados al desinstalar
 
 ## Documentación
 
+La candidata 0.2.5 mueve el directorio privado de cada sesión IPC a
+`<data_dir>/run-<pid>-<serial>/`. En el CIC, `/tmp` apunta a `/dev/shmem`; los
+registros de 0.2.4 localizan el corte en la creación de la antigua carpeta, antes
+de abrir sockets o lanzar procesos. Ahora se informa del errno de creación y se
+limita la ruta a 80 bytes sin truncarla. Una prueba rechaza esa creación en
+`/tmp` y verifica arranque, comunicación y limpieza usando el directorio de datos.
+La carga de LVGL de 0.2.4 sí pasó en el coche (`exit_code=0`); la nueva ruta IPC,
+la presentación gráfica y TAS siguen pendientes de validación en vehículo.
+
+La candidata 0.2.4 añade trazas de arranque, foco, IPC y lanzamiento de procesos
+al `runtime.log` de CFW cuando ese registro está habilitado. El lanzador opcional
+de registros usa `execv`: conserva el padre HmiMain que comprueban renderer y
+collector. El lanzador anterior creaba un padre intermedio e impedía su ejecución.
+Esto corrige un defecto reproducido en host; no demuestra que la pantalla ni la
+ruta de diagnosis funcionen en el E90. La prueba del 09/12 instaló 0.2.3 pero no
+produjo registros de hijos: falta identificar el bloqueo anterior a su arranque.
+
 - [Plan aprobado](docs/PLAN.md)
 - [Progreso, decisiones y límites](docs/PROGRESS.md)
 - [Contrato y ciclo de vida](docs/ARCHITECTURE.md)
@@ -169,3 +230,17 @@ python tools/diag_catalog.py --prg C:/ruta/privada/d73n57a0.prg
 
 El catálogo, comparación nativa y desensamblado quedan en `private/diagnosis/`.
 Ver [perfiles y validación](docs/DATA_AND_VALIDATION.md) antes de usarlo en coche.
+
+Captura pasiva ordenada de MOST y TDA en [tools/tda-passive](tools/tda-passive/README.md). Pendiente de prueba en CIC.
+
+### Captura TDA desde iDrive en 0.2.15
+
+Con el coche parado y el registro de CFW activado, elegir **Prueba IPC / V850: CH3 y TDA pasivo**. Esperar al resumen, salir y repetir tras actividad normal de TeleServices en el mismo arranque. Guardar PLUGIN.LOG y el slog original de esa sesión. Buscar las líneas [tda] en el log del plugin. Cada captura conserva hasta 32 eventos recientes con el número de línea local y sin texto libre. Una captura parcial o vacía no descarta el servicio. La opción de identificación TAS usa otra vía. Ver [estado de diagnosis](docs/ESTADO_DIAGNOSIS_E90.md).
+
+En **0.2.16** la misma opción pasiva añade al log la línea [tda] MOIP historical. La pantalla muestra el número de trazas históricas de escucha y socket. Cero es inconcluyente. La traza de carga puede coexistir con un error. No hay conexión del plugin con MOST sobre IP.
+
+## 0.2.17 · Prueba explícita de transporte local
+
+La opción **Prueba MOIP / TCP local (sin envio)** realiza una única conexión de bucle local al servicio candidato de Second. Elegirla con el coche parado, el registro CFW activo y sin otra sesión de diagnosis. Esperar al resultado y volver con Atrás. No se ejecuta al instalar ni al seleccionar la captura pasiva. Aunque no escribe datos de aplicación, el servidor puede registrar la conexión y reservar temporalmente un cliente.
+
+Guardar PLUGIN.LOG del mismo arranque y el slog si está disponible. Buscar [moip]. Un resultado positivo de TCP solo acredita que hubo un oyente local. Para atribuirlo a BMW hay que contrastarlo con el servicio de ese arranque. No hay petición MOST, TAS ni DDE. La prueba IPC / V850 sigue disponible por separado.

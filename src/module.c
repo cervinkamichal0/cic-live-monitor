@@ -19,12 +19,19 @@
 typedef struct {
  const CicFwHostV1 *host;
  N57Model nav;
- unsigned active,desired,visible,running,serial,head,count,generation;
+ unsigned actions,active,desired,visible,running,serial,head,count,generation;
  char dir[384],data[384],gfx[384],status[96],queue[32][96];
  void (*leave_async)(void *);void *host_ctx;
+ int (*spawn_logged)(void *,const char *,char *const[]);
+ uint32_t select_ms; /* when a row was chosen (grace for the HMI page switch) */
 } Module;
 static Module g;
 static pthread_mutex_t mutex=PTHREAD_MUTEX_INITIALIZER;
+/* Called with mutex held: shutdown revokes the host before callbacks expire. */
+static void trace_locked(const char *text)
+{
+ if(g.active && g.host && g.host->log)g.host->log(g.host->ctx,text);
+}
 /* SDK callback only schedules work; it must never synchronously take the HMI
    runtime lock. shutdown takes this mutex and revokes the loan before returning. */
 static void failure(const char *message)
@@ -32,11 +39,13 @@ static void failure(const char *message)
  pthread_mutex_lock(&mutex);
  g.desired=0;g.visible=0;g.running=0;
  snprintf(g.status,sizeof g.status,"%.95s",message);
+ trace_locked(message);
  if(g.active && g.leave_async)g.leave_async(g.host_ctx);
  pthread_mutex_unlock(&mutex);
 }
 #ifdef N57_MODULE_TEST
 unsigned n57_test_queued(void){return g.count;}
+unsigned n57_test_mode(void){return g.desired;}
 unsigned n57_test_generation(void){return g.generation;}
 void n57_test_failure(void){failure("Servicio detenido");}
 #endif
@@ -54,9 +63,12 @@ static void stop_child(int pid)
 static void *worker(void *unused)
 {
  unsigned serial=0,mode=0,epoch=0;int render=0,collect=0,fd=-1,status;
- char base[64]="",super[80]="",ui[80]="",ctl[80]="",exe[448],packet[N57_WIRE_MAX];
+ char base[N57_SESSION_MAX+1]="",super[96]="",ui[96]="",ctl[96]="",exe[448],packet[N57_WIRE_MAX];
  uint32_t heartbeat=0;int ready=0,owned=0;
+ int (*spawn_logged)(void *,const char *,char *const[]);
+ void *log_ctx;
  (void)unused;
+ pthread_mutex_lock(&mutex);spawn_logged=g.spawn_logged;log_ctx=g.host_ctx;pthread_mutex_unlock(&mutex);
  for(;;){
   unsigned desired,active,visible,generation;char dir[384],data[384],gfx[384],parent[24];
   int render_status=0,render_exited=0;
@@ -70,7 +82,7 @@ static void *worker(void *unused)
    stop_child(render);stop_child(collect);render=collect=0;
    /* Only the CFW provider may reclaim a dead renderer's overlay. */
    snprintf(exe,sizeof exe,"%s/n57-restore",dir);
-   {int rescue=n57_spawn(exe,gfx,(char*)0);if(rescue>0){
+   {char *args[]={exe,gfx,NULL};int rescue=spawn_logged(log_ctx,exe,args);if(rescue>0){
      unsigned i;for(i=0;i<40;i++){if(waitpid(rescue,&status,WNOHANG)==rescue)break;n57_sleep(50);}
      if(i==40)stop_child(rescue);
    }}
@@ -83,34 +95,52 @@ static void *worker(void *unused)
   }
   if(!active)break;
   if(!mode && desired){
+   pthread_mutex_lock(&mutex);trace_locked("worker: starting session");pthread_mutex_unlock(&mutex);
 #ifdef __QNXNTO__
    if(access(CICFW_LVGL_LIBRARY,R_OK)){
     failure("Actualizar CFW: falta LVGL compartido");continue;
    }
 #endif
-   const char *arg=desired==1?"--demo":(desired==3?"--identify":"--real");
+   static char *const args[]={NULL,"--demo","--real","--identify","--demo","--ioc-check","--ioc-link","--moip-check"};
+   char *arg=args[desired];
    unsigned attempt;
    pthread_mutex_lock(&mutex);
    if(!g.active || !g.visible || g.desired!=desired || g.generation!=generation){pthread_mutex_unlock(&mutex);continue;}
    pthread_mutex_unlock(&mutex);
    if(mkdir(data,0700)!=0 && errno!=EEXIST){failure("No se pudo crear el directorio de datos");continue;}
    for(attempt=0;attempt<1000;attempt++){
-    snprintf(base,sizeof base,"/tmp/n57-%ld-%u",(long)getpid(),++serial);
+    /* CIC /tmp is /dev/shmem, not a regular filesystem. Session directories
+       belong on the same filesystem as CFW's writable per-app data. */
+    int size=snprintf(base,sizeof base,"%s/run-%ld-%u",data,(long)getpid(),++serial);
+    if(size<0 || (unsigned)size>=sizeof base){errno=ENAMETOOLONG;break;}
     if(!mkdir(base,0700)){owned=1;break;}
     if(errno!=EEXIST)break;
+   }
+   if(!owned){
+    char reason[96];int e=errno;
+    snprintf(reason,sizeof reason,"Directorio IPC errno=%d: %.50s",e,strerror(e));
+    failure(reason);continue;
    }
    if(owned){
     snprintf(super,sizeof super,"%s/super",base);snprintf(ui,sizeof ui,"%s/ui",base);snprintf(ctl,sizeof ctl,"%s/ctl",base);
     fd=n57_ipc_open(super);
+    if(fd<0){char reason[96];int e=errno;snprintf(reason,sizeof reason,"IPC supervisor errno=%d: %.50s",e,strerror(e));failure(reason);}
    }
    if(fd>=0){
+    char *collect_args[]={exe,base,data,dir,arg,parent,NULL};
+    char *render_args[]={exe,base,data,gfx,desired==4?"--gfx-reference":arg,parent,NULL};
+    int collect_error,render_error;
     snprintf(parent,sizeof parent,"%ld",(long)getpid());
-    snprintf(exe,sizeof exe,"%s/n57-collect",dir);collect=n57_spawn(exe,base,data,dir,arg,parent,(char*)0);
-    snprintf(exe,sizeof exe,"%s/n57-render",dir);render=n57_spawn(exe,base,data,gfx,arg,parent,(char*)0);
+    snprintf(exe,sizeof exe,"%s/n57-collect",dir);collect=spawn_logged(log_ctx,exe,collect_args);
+    collect_error=collect<0?errno:0;
+    snprintf(exe,sizeof exe,"%s/n57-render",dir);render=spawn_logged(log_ctx,exe,render_args);
+    render_error=render<0?errno:0;
+    {char note[96];snprintf(note,sizeof note,"spawn collect=%d errno=%d render=%d errno=%d",collect,collect_error,render,render_error);
+     pthread_mutex_lock(&mutex);trace_locked(note);pthread_mutex_unlock(&mutex);}
    }
    mode=desired;epoch=generation;heartbeat=n57_now();ready=0;
    pthread_mutex_lock(&mutex);g.running=1;pthread_mutex_unlock(&mutex);
-   if(fd<0 || render<=0 || collect<=0){
+   if(fd>=0 && (render<=0 || collect<=0)){
     failure("No se pudieron iniciar los procesos");
    }
   }
@@ -145,6 +175,7 @@ static int available(const CicFwHostV1 *h)
   h->gfx_library && h->gfx_library[0]=='/' && strlen(h->gfx_library)<sizeof g.gfx
 #ifndef N57_MODULE_TEST
   && h->request_leave_fullscreen && h->data_dir && h->data_dir[0]=='/' && strlen(h->data_dir)<sizeof g.data
+  && h->spawn_logged
 #endif
  ;
 }
@@ -161,9 +192,12 @@ static int init(const CicFwHostV1 *host,void **self)
  memset(&g,0,sizeof g);g.host=host;g.active=1;strcpy(g.dir,host->dir);
  if(available(host) && strlen(host->gfx_library)<sizeof g.gfx)strcpy(g.gfx,host->gfx_library);
 #ifndef N57_MODULE_TEST
- if(available(host)){strcpy(g.data,host->data_dir);g.leave_async=host->request_leave_fullscreen;g.host_ctx=host->ctx;}
+ if(available(host)){strcpy(g.data,host->data_dir);g.leave_async=host->request_leave_fullscreen;g.host_ctx=host->ctx;g.spawn_logged=host->spawn_logged;}
 #endif
- strcpy(g.status,available(host)?"Listo / DDE pendiente de verificar":"Requiere capacidades de CFW 3");
+ strcpy(g.status,available(host)?"Listo / DDE pendiente de verificar":"Requiere capacidades de CFW 4");
+ {char note[96];snprintf(note,sizeof note,"init N57 " N57_VERSION " available=%d caps=%lu host_size=%lu",available(host),
+  host->struct_size>=offsetof(CicFwHostV1,capabilities)+sizeof(host->capabilities)?(unsigned long)host->capabilities:0UL,
+  (unsigned long)host->struct_size);trace_locked(note);}
  n57_init(&g.nav,0);*self=&g;
 #ifndef N57_MODULE_TEST
  if(available(host)){
@@ -177,30 +211,56 @@ static int init(const CicFwHostV1 *host,void **self)
 static void shutdown_module(void *self)
 {
  (void)self;pthread_mutex_lock(&mutex);g.active=0;g.desired=0;g.visible=0;
- g.leave_async=NULL;g.host_ctx=NULL;pthread_mutex_unlock(&mutex);
+ g.leave_async=NULL;pthread_mutex_unlock(&mutex);
 }
 static int rows(void *self,char out[][CICFW_ROW_MAX],int max)
 {
- (void)self;if(max<4)return 0;
+ int actions=max>7?7:max-1;
+ (void)self;if(max<5)return 0;
  strcpy(out[0],"Abrir instrumentos (perfil DDE verificado)");
- strcpy(out[1],"Demostracion (sin diagnosis)");strcpy(out[2],"Identificar DDE (solo lectura)");
- pthread_mutex_lock(&mutex);snprintf(out[3],CICFW_ROW_MAX,"%.63s",g.status);pthread_mutex_unlock(&mutex);return 4;
+ strcpy(out[1],"Demostracion (sin diagnosis)");strcpy(out[2],"Prueba TAS / HSFZ: identificar DDE");
+ strcpy(out[3],"Prueba de fondo (sin diagnosis)");
+ if(actions>4)strcpy(out[4],"Prueba IPC / V850: CH3 y TDA pasivo");
+ if(actions>5)strcpy(out[5],"Conexion V850: CH3 + CH4 (pasiva)");
+ if(actions>6)strcpy(out[6],"Prueba MOIP / TCP local (sin envio)");
+ pthread_mutex_lock(&mutex);
+ g.actions=(unsigned)actions;
+ snprintf(out[actions],CICFW_ROW_MAX,"%.63s",g.status);
+ pthread_mutex_unlock(&mutex);
+ return actions+1;
 }
 static int select_row(void *self,int row)
 {
- (void)self;if(row<0 || row>2)return CICFW_SEL_STAY;
+ unsigned actions;
+ (void)self;
+ pthread_mutex_lock(&mutex);actions=g.actions;pthread_mutex_unlock(&mutex);
+ if(row<0 || row>6 || (actions && (unsigned)row>=actions))return CICFW_SEL_STAY;
  if(!available(g.host)){g.host->set_message(g.host->ctx,"Actualizar CFW: faltan graficos, teclas o foco");return CICFW_SEL_STAY;}
- pthread_mutex_lock(&mutex);g.desired=row==1?1u:(row==2?3u:2u);g.visible=1;
+ pthread_mutex_lock(&mutex);g.desired=row==0?2u:(row==1?1u:(unsigned)row+1u);g.visible=1;
+ {char note[96];snprintf(note,sizeof note,"select row=%d mode=%u",row,g.desired);trace_locked(note);}
  ++g.generation;g.head=g.count=0;
- n57_init(&g.nav,row==1);if(row==2)g.nav.page=N57_DIAG_PAGE;
+#ifndef N57_MODULE_TEST
+ g.select_ms=n57_now();
+#endif
+ n57_init(&g.nav,row==1 || row==3);if(row==2)g.nav.page=N57_DIAG_PAGE;
  pthread_mutex_unlock(&mutex);g.host->enter_fullscreen(g.host->ctx);return CICFW_SEL_STAY;
 }
 static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
 {
  int leave=0;(void)self;
  if(kind==CICFW_MOD_EV_VISIBILITY || kind==CICFW_MOD_EV_FOCUS){
-  pthread_mutex_lock(&mutex);g.visible=kind==CICFW_MOD_EV_VISIBILITY?id!=0:0;
-  if(!g.visible){++g.generation;g.head=g.count=0;n57_init(&g.nav,g.desired==1);if(g.desired==3)g.nav.page=N57_DIAG_PAGE;}
+  pthread_mutex_lock(&mutex);
+  {char note[96];snprintf(note,sizeof note,"event kind=%lu id=%lu mode=%u visible=%u",(unsigned long)kind,(unsigned long)id,g.desired,g.visible);trace_locked(note);}
+#ifndef N57_MODULE_TEST
+  /* The HMI switch to the module page may report hidden right after select;
+     ignore that for 1 s so the renderer still starts (car 2026-12-08: black page). */
+  if(kind==CICFW_MOD_EV_VISIBILITY && !id && g.desired && g.visible &&
+     (uint32_t)(n57_now()-g.select_ms)<1000u){trace_locked("visibility hidden ignored during startup");pthread_mutex_unlock(&mutex);return 1;}
+#endif
+  g.visible=kind==CICFW_MOD_EV_VISIBILITY?id!=0:0;
+  /* A fresh local connection requires an explicit menu selection. */
+  if(!g.visible && g.desired==7)g.desired=0;
+  if(!g.visible){++g.generation;g.head=g.count=0;n57_init(&g.nav,g.desired==1 || g.desired==4);if(g.desired==3)g.nav.page=N57_DIAG_PAGE;}
   pthread_mutex_unlock(&mutex);return 1;
  }
  if(kind==CICFW_MOD_EV_KEY && parcel){
@@ -210,7 +270,7 @@ static int32_t event(void *self,uint32_t kind,uint32_t id,const void *parcel)
   if(g.desired){
    unsigned at=(g.head+g.count)%32u;
    if(key->key==2 && key->pressed && !g.nav.detail){leave=1;g.desired=0;g.visible=0;}
-   else if(g.count<32){
+   else if(g.desired<4 && g.count<32){
     n57_key(&g.nav,key->key,key->steps,key->pressed);
     snprintf(g.queue[at],sizeof g.queue[at],"N57/1 K %u %u %u",key->key,key->steps,key->pressed);++g.count;
    }

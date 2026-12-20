@@ -11,6 +11,21 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 
 class BuildTests(unittest.TestCase):
+    def test_native_vehicle_entry(self):
+        import configparser
+        config = configparser.ConfigParser(interpolation=None)
+        config.read(ROOT/'packaging/plugin.ini', encoding='utf8')
+        plugin = config['plugin']
+        self.assertEqual(plugin['id'], 'n57-monitor')
+        self.assertEqual(plugin['menu'], 'VehicleInformation')
+        self.assertEqual(plugin['type'], 'native')
+        self.assertEqual(plugin['lib'], 'n57_monitor.so')
+        self.assertEqual(plugin['autostart'], '0')
+        lock = json.loads((ROOT/'dependencies.lock.json').read_text())
+        self.assertEqual(plugin.getint('min_framework'), lock['cfw']['framework_abi'])
+        self.assertIn('#define N57_VERSION "' + plugin['version'] + '"',
+                      (ROOT/'include/n57/core.h').read_text(encoding='utf8'))
+
     def test_self_consistent_but_unpinned_headers_are_rejected(self):
         spec=importlib.util.spec_from_file_location('n57_build',ROOT/'tools/build.py')
         build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)

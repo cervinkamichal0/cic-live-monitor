@@ -16,12 +16,19 @@ sealed class Bench : EdInterfaceBase
         int length = (tx[0] & 63) == 0 ? tx[3] : tx[0] & 63;
         byte[] q = tx.Skip(start).Take(length).ToArray();
         byte[] a;
-        if (q.Length >= 4 && q[0] == 0x2c)
+        if (q.Length >= 4 && q[0] == 0x2c && q[1] != 0x10)
             a = new byte[] { 0x6c, q[1], q[2], q[3] };
         else if (q.Length == 3 && q[0] == 0x22)
             a = new byte[] { 0x62, q[1], q[2] }.Concat(Payload).ToArray();
         else if (q.Length == 3 && q[0] == 0x19 && q[1] == 2)
             a = new byte[] { 0x59, 2, 0xff };
+        else if (Environment.GetEnvironmentVariable("BENCH_GENERIC") == "1")
+        {   // Positive answer echoing the service identifier, then the payload.
+            int echo = q[0] == 0x2c && q.Length >= 4 && q[1] == 0x10 ? 2 :
+                       q[0] == 0x22 || q[0] == 0x2c ? Math.Min(3, q.Length) : Math.Min(2, q.Length);
+            if (q[0] == 0x2c && q[1] != 0x10) a = q.Take(echo).Select((v, i) => i == 0 ? (byte)(v + 0x40) : v).ToArray();
+            else a = q.Take(echo).Select((v, i) => i == 0 ? (byte)(v + 0x40) : v).Concat(Payload).ToArray();
+        }
         else throw new InvalidOperationException("Unmodelled request: " + Convert.ToHexString(q));
         var b = new List<byte>();
         b.Add((byte)(a.Length < 64 ? 0x80 | a.Length : 0x80));
