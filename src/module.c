@@ -179,6 +179,24 @@ static int available(const CicFwHostV1 *h)
 #endif
  ;
 }
+/* CFW 0.8.6 menu entries deliver capabilities after init (car 2026-12-20:
+ * init caps=0, select later with caps=7). Take host resources and start the
+ * worker on the first moment the capabilities are present. Mutex held. */
+static int start_locked(void)
+{
+ const CicFwHostV1 *host=g.host;
+ if(!g.gfx[0] && strlen(host->gfx_library)<sizeof g.gfx)strcpy(g.gfx,host->gfx_library);
+#ifndef N57_MODULE_TEST
+ if(!g.data[0]){strcpy(g.data,host->data_dir);g.leave_async=host->request_leave_fullscreen;g.host_ctx=host->ctx;g.spawn_logged=host->spawn_logged;}
+ if(!worker_live){
+  pthread_t thread;pthread_attr_t attr;pthread_attr_init(&attr);pthread_attr_setdetachstate(&attr,PTHREAD_CREATE_DETACHED);
+  if(pthread_create(&thread,&attr,worker,NULL)){pthread_attr_destroy(&attr);return -1;}
+  pthread_attr_destroy(&attr);worker_live=1;trace_locked("worker thread started");
+ }
+#endif
+ strcpy(g.status,"Listo");
+ return 0;
+}
 static int init(const CicFwHostV1 *host,void **self)
 {
  if(!host || host->abi_major!=CICFW_MODULE_ABI_MAJOR ||
@@ -190,22 +208,12 @@ static int init(const CicFwHostV1 *host,void **self)
  if(worker_live){pthread_mutex_unlock(&mutex);return -1;}
 #endif
  memset(&g,0,sizeof g);g.host=host;g.active=1;strcpy(g.dir,host->dir);
- if(available(host) && strlen(host->gfx_library)<sizeof g.gfx)strcpy(g.gfx,host->gfx_library);
-#ifndef N57_MODULE_TEST
- if(available(host)){strcpy(g.data,host->data_dir);g.leave_async=host->request_leave_fullscreen;g.host_ctx=host->ctx;g.spawn_logged=host->spawn_logged;}
-#endif
  strcpy(g.status,available(host)?"Listo":"Requiere capacidades de CFW 4");
  {char note[96];snprintf(note,sizeof note,"init N57 " N57_VERSION " available=%d caps=%lu host_size=%lu",available(host),
   host->struct_size>=offsetof(CicFwHostV1,capabilities)+sizeof(host->capabilities)?(unsigned long)host->capabilities:0UL,
   (unsigned long)host->struct_size);trace_locked(note);}
  n57_init(&g.nav,0);*self=&g;
-#ifndef N57_MODULE_TEST
- if(available(host)){
-  pthread_t thread;pthread_attr_t attr;pthread_attr_init(&attr);pthread_attr_setdetachstate(&attr,PTHREAD_CREATE_DETACHED);
-  if(pthread_create(&thread,&attr,worker,NULL)){pthread_attr_destroy(&attr);g.active=0;pthread_mutex_unlock(&mutex);return -1;}
-  pthread_attr_destroy(&attr);worker_live=1;
- }
-#endif
+ if(available(host) && start_locked()){g.active=0;pthread_mutex_unlock(&mutex);return -1;}
  pthread_mutex_unlock(&mutex);return 0;
 }
 static void shutdown_module(void *self)
@@ -228,7 +236,9 @@ static int select_row(void *self,int row)
  (void)self;
  if(row!=0)return CICFW_SEL_STAY;
  if(!available(g.host)){g.host->set_message(g.host->ctx,"Actualizar CFW: faltan graficos, teclas o foco");return CICFW_SEL_STAY;}
- pthread_mutex_lock(&mutex);g.desired=2u;g.visible=1;
+ pthread_mutex_lock(&mutex);
+ if(start_locked()){strcpy(g.status,"No se pudo iniciar el servicio");pthread_mutex_unlock(&mutex);return CICFW_SEL_STAY;}
+ g.desired=2u;g.visible=1;
  trace_locked("select row=0 mode=2");
  ++g.generation;g.head=g.count=0;
 #ifndef N57_MODULE_TEST

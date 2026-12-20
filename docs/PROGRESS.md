@@ -1,5 +1,12 @@
 # Ejecución — docs/PLAN.md
 
+## N57 0.3.2: arranque con capacidades tardías
+
+Coche 2026-12-20 (CFW 0.8.6): `init` llega con `caps=0` y las capacidades
+llegan después; la 0.3.0 no creaba el hilo y "Abrir" volvía al menú. El hilo
+y los recursos del host se toman ahora en el primer momento con capacidades
+(init o "Abrir").
+
 ## N57 0.3.1: menú mínimo
 
 El menú queda en "Abrir N57 Monitor" y la línea de estado. Se quitan la demo
