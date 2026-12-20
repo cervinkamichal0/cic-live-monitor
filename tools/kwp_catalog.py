@@ -188,7 +188,7 @@ def main():
         report.append({'signal': sig, 'job': 'MESSWERTETAB', 'result': label, 'request': req,
                        'kind': 'value', 'scale': mul, 'add': float(r['ADD']), 'width': width})
         print(sig, label, req, r['DATENTYP'], mul, r['ADD'], r['EINHEIT'])
-    lines.append('dtc 1802FFFF 5802')
+    lines.append('dtc 1802FFFF 58')
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text('\n'.join(lines) + '\n')
     a.out.with_suffix('.json').write_text(json.dumps(report, indent=1))

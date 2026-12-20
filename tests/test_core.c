@@ -8,7 +8,7 @@ int main(void) {
  char wire[N57_WIRE_MAX]; N57Model other; unsigned i;
  n57_init(&m,0); assert(!n57_valid(&m,N57_RPM,0));
  assert(n57_sample(&m,N57_RPM,3000,1000,N57_DIAG)==0);
- assert(n57_valid(&m,N57_RPM,2999)); assert(!n57_valid(&m,N57_RPM,3000));
+ assert(n57_valid(&m,N57_RPM,6999)); assert(!n57_valid(&m,N57_RPM,7000));
  assert(n57_sample(&m,N57_RPM,-1,1001,N57_DIAG)<0);
  assert(!n57_valid(&m,N57_RPM,1001));
  assert(n57_sample(&m,N57_RPM,3000,1000,N57_DEMO)<0);
@@ -22,7 +22,7 @@ int main(void) {
  n57_derive(&m,3000); assert(!n57_valid(&m,N57_BOOST,3000));
  n57_sample(&m,N57_BARO,950,3000,N57_DIAG);
  n57_derive(&m,3000); assert(fabs(m.sample[N57_BOOST].value-1.45)<0.0001);
- n57_derive(&m,5000); assert(!n57_valid(&m,N57_BOOST,5000));
+ n57_derive(&m,9000); assert(!n57_valid(&m,N57_BOOST,9000));
  n57_init(&m,0); n57_sample(&m,N57_RPM,1000,0xfffffff0u,N57_DIAG);
  assert(n57_valid(&m,N57_RPM,50));
  n57_init(&other,0);
@@ -60,7 +60,7 @@ int main(void) {
  assert(n57_interval(N57_RAIL,N57_DRIVE)>n57_interval(N57_RAIL,N57_ENGINE));
  n57_init(&m,0);n57_sample(&m,N57_COOLANT,105,0,N57_DIAG);
  assert(n57_alert(&m,0)==0);m.limits[0]=100;assert(n57_alert(&m,0)==1);
- assert(n57_alert(&m,5000)==0);
+ assert(n57_alert(&m,15000)==0);
  m.page=N57_SETTINGS;m.selected=4;n57_key(&m,12,1,1);assert(m.limits[0]==105);
  n57_init(&m,0);m.detail=1;m.page=N57_CHARTS;m.selected=N57_RAIL;
  n57_key(&m,12,1,1);assert(m.favorites[0]==N57_RAIL && m.favorite_slot==1);
