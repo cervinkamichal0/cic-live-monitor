@@ -1,0 +1,48 @@
+# Validation status
+
+Three levels of evidence, never mixed: **host** (PC tests and renders), **build** (SH4 ELF and package
+checks) and **car** (E90). Emulated QNX is listed separately when it was used. Only the car level proves
+behaviour in the vehicle.
+
+| Area | Host | Build | Car |
+|---|---|---|---|
+| Model, TTL, derived values (boost, power) | pass | n/a | pending |
+| IPC protocol, commands, snapshots | pass | n/a | pending |
+| Profile v1/v2/v3 parser, decoding vs EdiabasLib (26 signals, 224 comparisons) | pass | n/a | pending |
+| Fault list and detail (`18 02`, `17`) vs EdiabasLib synthetic answers (4A5E, 4A5F, 40E9) | pass | n/a | pending |
+| MOIP transport against a simulated server | pass | pass | n/a |
+| DDE identification `1A 80` over MOIP 06/F7 | n/a | n/a | **answered, 2026-12-20** |
+| Live values `2C 10` | n/a | n/a | pending |
+| Six LVGL pages at 1280x480 and 800x480 | pass | n/a | pending |
+| Static LVGL renderer, no shared LVGL dependency | n/a | pass | pending (shared LVGL showed a white screen) |
+| Supervisor, orphan handling, fast focus changes (Linux) | pass | n/a | pending |
+| Package: closed file list, receipt, hashes, SH4 ELFs | n/a | pass | n/a |
+| Spanish / English from RHMI model 238 | pass (simulated packets) | n/a | pending (format and live change) |
+| Cold start with late capabilities (`init` with caps=0) | pass | n/a | fixed after car run 2026-12-20, re-test pending |
+| Overlay recovery after renderer death | pass | n/a | pending |
+| PDC and MENU focus hand-over | n/a | n/a | pending |
+| 30 minute stability (FPS, CPU, RSS, cadence) | n/a | n/a | pending |
+| QNX emulated run | n/a | n/a | not done (IDEmu console port unreachable) |
+
+## Targets, not guarantees
+
+15 FPS drawing, fast signals up to 10 Hz, temperatures at 1 Hz, DPF every 5 s. Neither the build nor an
+emulator guarantees them. The first car check is done parked; driving checks need a passenger.
+
+## Car checklist
+
+1. Cold start from the menu: the page opens and the overlay appears (white background was the 0.3.2 and
+   earlier failure).
+2. Identification: status shows the DDE identity, not "DDE sin identificar".
+3. Live values on every page against INPA or ISTA, at idle and under load.
+4. Fault list, detail and close; no write service ever appears in the trace.
+5. Back and Menu leave cleanly; PDC takes over and gives the screen back.
+6. Language: Spanish and English, and switching while open.
+7. CSV logging and export to USB.
+8. 30 minutes, stable.
+
+## Known open points
+
+- Late arrival of `mmi.language` and its exact format.
+- Concurrency with BMW's own use of MOIP testers F7 and FA.
+- Scales of the signals read from `MESSWERTETAB` (injection, soot, ash, pedal, corrections) are derived from the PRG table and untested against a reference tool.

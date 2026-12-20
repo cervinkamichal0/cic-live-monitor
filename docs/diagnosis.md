@@ -1,0 +1,142 @@
+# Diagnosis: MOIP, KWP and profiles
+
+N57 Monitor reads the engine ECU (DDE `D73N57B0`, ECU address `12`) from inside the CIC. It never
+needs HSFZ, a cable or a laptop. Everything is **read-only**.
+
+<p align="center"><img src="images/moip-route.svg" width="95%" alt="Route from the collector through the MOIP service and the JBE gateway to the DDE"></p>
+
+## Route
+
+The collector opens a TCP connection to the CIC's MOIP service (`127.0.0.1:10200`), registers as
+diagnosis model `06/F7` and sends KWP requests as FktID `0050`. The JBE gateway forwards testers F7
+and FA to PT-CAN, where the DDE answers. The transport is `src/moip.c`, attached to the generic
+`N57Session` through `N57TransportOps`. It implements the same protocol as CFW's
+[`cicfw/diag.h`](https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/moip-api.md); N57 will
+switch to the CFW copy when the SDK exports it.
+
+Car evidence, E90 2009, N57, 2026-12-20:
+
+| Tester | Result |
+|---|---|
+| F4 | JBE `00`, CAS `40`, KOMBI `60` answer in 30 to 160 ms. DDE, EGS `18`, DSC `29` do not answer |
+| **F7, FA** | **DDE answers `1A 80` in about 100 ms** and rejects `22 F1 50` with NRC 12: it is a KWP2000 ECU |
+| EF, EE, EC, DF | No answer, not even from the JBE |
+
+So no gateway table or coding change is needed, only the right tester instance. The wire protocol is
+documented in the CFW [MOIP API](https://github.com/josemalm32/cic-plugin-framework/blob/main/docs/moip-api.md).
+
+## KWP jobs on the DDE
+
+| Use | Request | Positive answer |
+|---|---|---|
+| Identity | `1A 80` | `5A 80 ...` (BMW reference 8510221) |
+| Live value | `2C 10 <id16> [<id16>...]` | `6C 10 <data>` (the id is not repeated) |
+| Fault list | `18 02 FF FF` | `58 NN {code16 status}*NN` |
+| Fault detail | `17 <code16>` | `57 01 <code16> ...` |
+
+`2C 10` only reads. Fault clearing, adaptations, coding, routines and forced regeneration are not
+implemented and the guard `n57_request_allowed` refuses them before the wire. The guard accepts only:
+`1A 80`, `2C 10`, `18 02`, `17`, UDS `22 <did>`, `19 02`, and the F303 define/clear pair used by the older
+UDS profiles. Detail `17` is allowed only for an index of the last listed fault, and the answer must be
+`57 01` with the requested code.
+
+## Profile
+
+The collector reads `dde.profile` from the persistent `data_dir` of CFW, outside the versioned binary
+folder. A profile in the data directory has priority over the one packaged with the app. The profile is
+selected after the DDE is identified and its requests and units are cross-checked.
+
+Version 3 (current, KWP):
+
+```text
+N57PROFILE 3
+name <profile name>
+target 12
+tester f7
+verified 1
+evidence <reference to the capture and unit check>
+identity 5a80...            # full positive 1A 80 answer expected from this car
+job <n> <NAME> 2C10<ids> 6C10
+value <signal> <job> <offset> <width> <little> <signed> <scale> <add>
+bit   <signal> <job> <offset> <width> <mask_hex>
+dtc 1802FFFF 5802
+```
+
+- Offsets count from the start of the answer (`6C 10` are bytes 0 and 1).
+- Decoding: `raw * scale + add`, then the physical range of the signal (see `include/n57/core.h`).
+- `bit` extracts one bit of a big-endian integer as 0/1. A zero mask, several bits or a mask outside the
+  width is rejected. Regeneration active uses this on the mode word.
+- A job may feed several signals; they share one timestamp. At most 26 jobs and results.
+- Duplicate lines, unknown fields, repeated signals and any write service reject the **whole** profile.
+- `verified 1` is a claim by whoever made the profile; the parser cannot certify it. That is why exact
+  identity and evidence are also required, and why the file stays private until cross-checked.
+
+Older versions still load: v1 (single `22 <did>` reads) and v2 (provenance with SHA-256 of the PRG,
+EdiabasLib revision, F303 dynamic definitions with `step` lines). The profile in `profiles/` is a
+static v1 identification candidate with `verified 0`; it is not telemetry.
+
+Without a verified profile **and** a matching identity no engine value is read and fault reading is
+disabled.
+
+## Generating a profile
+
+The PRG never goes into Git. Jobs are executed on the PC in EdiabasLib with a generic bench (no
+adapter) and the tool deduces offset, width, order, sign, scale and add by altering response bytes.
+Some jobs treat very small values separately (`STATUS_DIFFERENZDRUCK_CSF`), so scale is fitted with
+large values.
+
+```powershell
+python tools/prepare_reference.py
+python tools/kwp_catalog.py --prg C:/EDIABAS/ECU/D73N57B0.prg `
+    --identity <1A80 answer from the car> --out private/diagnosis/dde.profile
+python tools/dtc_catalog.py C:/EDIABAS/ECU/D73N57B0.prg private/diagnosis/dtc.h
+```
+
+`prepare_reference.py` pins EdiabasLib by Git blob hash (revision `568ce0e`, GPLv3, host tool only, never
+linked into the SH4 binary). `tools/diag_catalog.py` does the same for the UDS candidate `D73N57A0`.
+
+Signals covered by KWP, all 26 of the model:
+
+- From `STATUS_*` jobs: RPM, coolant, oil, real and target boost, barometric pressure, real and target
+  rail pressure, intake temperature, air mass, exhaust temperature before the catalyst and DPF, DPF
+  differential pressure, regeneration active (bit 0x02 of the operating mode), distance since regeneration.
+- Straight from the PRG's `MESSWERTETAB` (0.3.5): torque `ActMod_trq`, injection `InjCtl_qCurr`, soot
+  `PFltLd_mSot`, ash `PFltLd_mAshOilEG`, accelerator pedal `APP_rFlt_mp` and the six cylinder corrections
+  `FBC_qDvtCylPhys_01_*`.
+
+RPM and torque are read together through `STATUS_BLOCK_LESEN` (`Epm_nEng` + `ActMod_trq`); they share one
+answer and timestamp and feed the estimated power. The clutch torque layer is not used.
+
+After you have the car's `1A 80` answer, regenerate with `--identity`, compare the signals against INPA
+or ISTA, keep the capture in `evidence`, set `verified 1` and copy the file to the app's data directory.
+The build neither installs nor packages it.
+
+## Faults (DTC)
+
+Reading is on demand: **Diagnosis > Read faults**. The collector runs `18 02 FF FF`, lists the codes and
+the CFW UI shows the German PRG text or the Spanish/English table for common faults. Selecting a code runs
+`17` for that code only. Reading is blocked in identify-only mode, with an unverified profile or without
+a matching identity. DTC is an exclusive query for the collector.
+
+## Timing and limits
+
+Response and connection timeout 2 s, pending (`7F xx 78`) 5 s, total ceiling per exchange 15 s. A
+timeout, a negative answer or an I/O error invalidates the connection and every signal; the collector
+identifies the DDE again before it asks for another job.
+
+## Transport history
+
+The first route tried was HSFZ on the local port 6801 (the ENET gateway), then a Tester Assistant (`F0`)
+carrier wrapping UDS in `31 01 0F 0B`. In the car only the HSFZ ACK ever arrived. Reverse engineering of
+HmiMain showed that the stock router instance does not forward local testers to CAN. MOIP, the service the
+CIC's own diagnosis clients use, did reach the ECUs; that is the transport in use since 0.3.0. The collector
+picks the transport from the profile version: **v3 uses MOIP**, v1 and v2 still use the old HSFZ/Tester
+Assistant path in `src/transport.c`, kept for host tests and the UDS candidate. Only v3 profiles are
+meant for the car.
+
+## Pending in the car
+
+- Real `2C 10` readings and comparison with INPA/ISTA, scale validation (especially the `MESSWERTETAB` signals).
+- Fault list and detail on a real DDE.
+- Behaviour when the DDE is asleep (ignition off) and after bus errors.
+- Concurrency with BMW's own users of `06/F7` and `06/FA`.

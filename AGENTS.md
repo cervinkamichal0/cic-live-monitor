@@ -1,9 +1,9 @@
 # N57 Monitor
 
-- Repositorio independiente; CFW es obligatorio. No modificar CFW ni AA desde aquí.
-- Consumir exclusivamente SDK público CFW fijado en dependencies.lock.json.
-- No copiar firmware, PRG, claves ni datos personales a Git.
-- No enviar comandos diagnósticos sin un perfil explícito de solo lectura.
-- No equiparar build, simulación o emulación con prueba en E90.
-- Actualizar README, docs/PROGRESS.md y pruebas al cambiar estado o contratos.
-- Build y empaquetado nunca despliegan a USB físico ni al coche.
+- This is an independent repository. CFW is mandatory. Do not modify CFW or Android Auto from here.
+- Consume only the public CFW SDK pinned in `dependencies.lock.json`.
+- Never copy firmware, PRG files, keys or personal data into Git.
+- Never send a diagnostic request without an explicit read-only profile.
+- A build, a simulation or an emulator run is not a test in the E90. Say which one it was.
+- When status or contracts change, update `README.md`, `docs/validation.md`, `docs/CHANGELOG.md` and the tests.
+- Build and packaging never deploy to a physical USB stick or to the car.
