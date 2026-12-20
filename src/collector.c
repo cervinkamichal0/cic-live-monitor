@@ -111,7 +111,7 @@ int main(int argc,char **argv)
  N57Session diag;
  char path[448],ui[96],ctl[96],logdir[448],packet[N57_WIRE_MAX],status[96],identity[96];
  uint32_t now,last_log=0,last_id=0,due[N57_PROFILE_READS],dtc_generation=0;
- unsigned page=0,ready=0,valid_profile=0,next=0,cursor=0,failures=0;
+ unsigned page=0,need=0xffffffffu,ready=0,valid_profile=0,next=0,cursor=0,failures=0;
  int fd,probe_only,demo,ioc_check,attempted=0;
  unsigned long parent;char *end;
 #ifdef N57_PRODUCTION
@@ -174,7 +174,7 @@ int main(int argc,char **argv)
   int n;now=n57_now();
   while((n=n57_ipc_recv(fd,packet,sizeof packet))>0 && !stopped && (unsigned long)getppid()==parent){
    unsigned v,op,arg;int used=0;uint32_t id;
-   if(sscanf(packet,"N57/1 PAGE %u %n",&v,&used)==1 && used && !packet[used] && v<N57_PAGES){page=v;continue;}
+   if(sscanf(packet,"N57/1 PAGE %u %x %n",&v,&arg,&used)==2 && used && !packet[used] && v<N57_PAGES){page=v;need=arg;continue;}
    n=n57_command_accept(&control,packet,&id,&op,&arg);if(n<0)continue;
    if(n==1 && !ioc_check){
     if(op==N57_OP_LOG){
@@ -228,10 +228,11 @@ int main(int argc,char **argv)
    unsigned checked;
    for(checked=0;checked<profile.job_count;checked++){
     unsigned at=(next+checked)%profile.job_count,i,interval=0xffffffffu;
-    for(i=0;i<profile.count;i++)if(profile.reads[i].job==at){
+    /* Read only what is on screen; with the CSV log on every signal is recorded. */
+    for(i=0;i<profile.count;i++)if(profile.reads[i].job==at && (m.logging || (need>>profile.reads[i].signal&1u))){
      unsigned ms=n57_interval(profile.reads[i].signal,page);if(ms<interval)interval=ms;
     }
-    if((uint32_t)(now-due[at])>=interval){
+    if(interval!=0xffffffffu && (uint32_t)(now-due[at])>=interval){
      double values[N57_PROFILE_READS];int r;
      memset(&response,0,sizeof response);
      r=n57_job_read(&diag,&profile,at,values,&response);

@@ -125,7 +125,7 @@ int main(int argc,char **argv)
      }
     }
     n57_ipc_send(fd,super,model.opened_fault?"N57/1 OPEN":"N57/1 CLOSED");
-    snprintf(packet,sizeof packet,"N57/1 PAGE %u",model.page);n57_ipc_send(fd,ctl,packet);
+    snprintf(packet,sizeof packet,"N57/1 PAGE %u %x",model.page,n57_needed(&model));n57_ipc_send(fd,ctl,packet);
     if(n57_settings_save(settings,&model))strcpy(model.status,"No se pudieron guardar ajustes");
    }else if(!strncmp(packet,"N57/1 A ",8))n57_command_ack(&pending,packet);
    else if(!strncmp(packet,"N57/1 T ",8))snprintf(model.status,sizeof model.status,"%.95s",packet+8);
@@ -148,7 +148,7 @@ int main(int argc,char **argv)
   lv_timer_handler();
   if((uint32_t)(now-alive)>=300u){
    n57_ipc_send(fd,super,"N57/1 ALIVE");
-   snprintf(packet,sizeof packet,"N57/1 PAGE %u",model.page);n57_ipc_send(fd,ctl,packet);alive=now;
+   snprintf(packet,sizeof packet,"N57/1 PAGE %u %x",model.page,n57_needed(&model));n57_ipc_send(fd,ctl,packet);alive=now;
   }
   n57_sleep(20);
  }

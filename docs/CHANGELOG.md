@@ -3,6 +3,10 @@
 Versions are those of `N57_VERSION` in `include/n57/core.h`. An entry describes code changes, not car
 validation: see [validation](validation.md).
 
+## Unreleased
+- The collector reads only the signals on screen (page cards, chart favorites, alert limits and derived inputs); it
+  reads everything only while the CSV log is on. New `N57/1 PAGE <page> <mask>` message and `n57_needed()`.
+
 ## 0.3.9: production package
 - LVGL is linked statically into `n57-render`; shared LVGL/UI dependencies are rejected by the verifier.
 - Removed reference screens, V850 and node checks, and identification tools from the ZIP.

@@ -42,6 +42,9 @@ void n57_tick(N57Model *m, uint32_t now);
 void n57_demo(N57Model *m, uint32_t now);
 int n57_key(N57Model *m, unsigned key, unsigned steps, unsigned pressed);
 unsigned n57_interval(unsigned id, unsigned page);
+/* Bit mask of the signals the current screen needs (page cards, chart favorites, personal
+ * alert limits, plus the inputs of derived values). The collector reads nothing else. */
+unsigned n57_needed(const N57Model *m);
 int n57_wire_sample(char *out, size_t cap, unsigned id, const N57Sample *s);
 int n57_wire_read(N57Model *m, const char *wire, size_t bytes);
 double n57_display_value(const N57Model *m, unsigned id);

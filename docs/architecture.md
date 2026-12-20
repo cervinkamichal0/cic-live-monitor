@@ -58,7 +58,7 @@ borrowed Parcel crosses a process boundary.
 |---|---|---|
 | `super` | renderer to supervisor | READY, ALIVE, EXIT |
 | `ui` | collector to renderer, module to renderer | samples and status; keys |
-| `ctl` | renderer to collector | page, DTC read, CSV, export |
+| `ctl` | renderer to collector | page and needed-signal mask, DTC read, CSV, export |
 
 Protocol version `N57/1`:
 
@@ -69,7 +69,7 @@ N57/1 P <rpm> <torque> <timestamp> <source>
 N57/1 K <key> <steps> <pressed>
 N57/1 T <status>
 N57/1 I <identification_hex>
-N57/1 PAGE <page>
+N57/1 PAGE <page> <needed_mask_hex>
 N57/1 LANG <es|en>
 N57/1 C <id> DTC
 N57/1 C <id> LOG <0|1>
@@ -96,7 +96,11 @@ with the same timestamp and source. History keeps 301 points (five minutes at 1 
 
 ## Scheduling
 
-The collector keeps one request in flight and prioritises the signals of the visible page. Targets are
+The collector keeps one request in flight and **reads only what is on screen**. The renderer sends the page and a
+mask of the signals it needs (`n57_needed`): the cards of the visible page, the three chart favorites, the signals
+behind any personal alert limit that is set, and the inputs of derived values (boost needs manifold and barometric
+pressure, power needs RPM and torque). Diagnosis and Settings request nothing. A job none of whose signals is needed
+is skipped. With the CSV log on, every signal is read so the log is complete. Targets are
 1 Hz for temperatures and one read every 5 s for DPF values; they are goals, not guarantees. One query
 has a global 2 s deadline and at most 32 frames of 512 bytes. Repeated loss forces a re-identification
 before the next job. A DTC read is exclusive: no other job runs while it is active.

@@ -58,6 +58,12 @@ int main(void) {
  assert(n57_interval(N57_COOLANT,N57_DRIVE)==1000);
  assert(n57_interval(N57_SOOT,N57_DPF)==5000);
  assert(n57_interval(N57_RAIL,N57_DRIVE)>n57_interval(N57_RAIL,N57_ENGINE));
+ n57_init(&m,0);m.page=N57_DRIVE;
+ assert(n57_needed(&m)==((1u<<N57_RPM)|(1u<<N57_TORQUE)|(1u<<N57_OIL)|(1u<<N57_COOLANT)|(1u<<N57_MAP)|(1u<<N57_BARO)));
+ m.page=N57_DIAG_PAGE;assert(n57_needed(&m)==0);m.page=N57_SETTINGS;assert(n57_needed(&m)==0);
+ m.limits[1]=110;assert(n57_needed(&m)==(1u<<N57_OIL));m.limits[1]=0;
+ m.page=N57_CHARTS;m.favorites[2]=N57_RAIL;assert((n57_needed(&m)&(1u<<N57_RAIL)) && !(n57_needed(&m)&(1u<<N57_SOOT)));
+ m.page=N57_DPF;assert((n57_needed(&m)&(1u<<N57_SOOT)) && !(n57_needed(&m)&(1u<<N57_RPM)));
  n57_init(&m,0);n57_sample(&m,N57_COOLANT,105,0,N57_DIAG);
  assert(n57_alert(&m,0)==0);m.limits[0]=100;assert(n57_alert(&m,0)==1);
  assert(n57_alert(&m,15000)==0);

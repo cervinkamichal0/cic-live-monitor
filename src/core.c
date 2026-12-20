@@ -174,6 +174,29 @@ int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
  return N57_CMD_NONE;
 }
 
+unsigned n57_needed(const N57Model *m)
+{
+ static const unsigned drive[]={N57_RPM,N57_BOOST,N57_POWER,N57_TORQUE,N57_OIL,N57_COOLANT};
+ static const unsigned engine[]={N57_MAP,N57_BOOST_TARGET,N57_RAIL,N57_RAIL_TARGET,N57_IAT,N57_MAF,N57_INJECTION,N57_PEDAL,
+  N57_CORR1,N57_CORR2,N57_CORR3,N57_CORR4,N57_CORR5,N57_CORR6};
+ static const unsigned dpf[]={N57_REGEN,N57_SOOT,N57_ASH,N57_DPF_DIFF,N57_EGT,N57_EGT_DPF,N57_REGEN_DISTANCE};
+ static const unsigned alert[]={N57_COOLANT,N57_OIL,N57_BOOST};
+ unsigned mask=0,i;
+#define NEED(id) mask|=1u<<(id)
+ switch(m->page){
+ case N57_DRIVE:for(i=0;i<sizeof drive/sizeof *drive;i++)NEED(drive[i]);break;
+ case N57_ENGINE:for(i=0;i<sizeof engine/sizeof *engine;i++)NEED(engine[i]);break;
+ case N57_DPF:for(i=0;i<sizeof dpf/sizeof *dpf;i++)NEED(dpf[i]);break;
+ case N57_CHARTS:for(i=0;i<3;i++)if(m->favorites[i]<N57_SIGNALS)NEED(m->favorites[i]);break;
+ default:break; /* Diagnosis and Settings show no live values */
+ }
+ for(i=0;i<3;i++)if(m->limits[i]>0)NEED(alert[i]);
+ if(mask&(1u<<N57_BOOST)){NEED(N57_MAP);NEED(N57_BARO);}
+ if(mask&(1u<<N57_POWER)){NEED(N57_RPM);NEED(N57_TORQUE);}
+#undef NEED
+ return mask&((1u<<N57_BOOST)-1u); /* derived signals are never read from the ECU */
+}
+
 unsigned n57_interval(unsigned id,unsigned page)
 {
  unsigned base;
