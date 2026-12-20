@@ -16,7 +16,9 @@ sealed class Bench : EdInterfaceBase
         int length = (tx[0] & 63) == 0 ? tx[3] : tx[0] & 63;
         byte[] q = tx.Skip(start).Take(length).ToArray();
         byte[] a;
-        if (q.Length >= 4 && q[0] == 0x2c && q[1] != 0x10)
+        var raw = Environment.GetEnvironmentVariable("BENCH_RAW");
+        if (!string.IsNullOrEmpty(raw)) a = Convert.FromHexString(raw);  // whole positive response, as seen in the car
+        else if (q.Length >= 4 && q[0] == 0x2c && q[1] != 0x10)
             a = new byte[] { 0x6c, q[1], q[2], q[3] };
         else if (q.Length == 3 && q[0] == 0x22)
             a = new byte[] { 0x62, q[1], q[2] }.Concat(Payload).ToArray();
