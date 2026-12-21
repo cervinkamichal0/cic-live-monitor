@@ -1,6 +1,6 @@
 # Validation status
 
-Published profiles use `verified 1`. Built-ins require a matching ECU selector. External telemetry overrides still require the exact identity. The v1 identification probe has no telemetry jobs. Vehicle validation remains pending.
+The D73N57B0 dde.profile includes the original 1A80 response. Its measurement definitions were checked offline. Published profiles use `verified 1`. Built-ins require a matching ECU selector. External telemetry overrides still require the exact identity. The v1 identification probe has no telemetry jobs. Vehicle validation remains pending.
 
 
 ## 0.4.0 profile coverage

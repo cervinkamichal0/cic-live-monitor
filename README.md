@@ -11,7 +11,7 @@ The monitor automatically selects from **85 built-in profiles** for BMW E and F 
 The ECU determines which gauges, pages and alerts appear. The DPF page is available
 on diesel profiles with particulate filter data.
 
-Browse the [85 individual E/F profiles](profiles/ef), [ECU inventory](profiles/ef/inventario.csv) and [signal coverage](profiles/ef/coverage.json). These are offline candidates, not vehicle-validated readings. The build uses [ef.inc](profiles/ef.inc). The [four extra variants](profiles/candidates) are for bench comparison only and are not loaded automatically. The public dde.profile omits the vehicle identity and cannot serve as an identity-bound override. All published profiles use `verified 1` as a configuration flag. This flag does not certify vehicle testing.
+Browse the [85 individual E/F profiles](profiles/ef), [ECU inventory](profiles/ef/inventario.csv) and [signal coverage](profiles/ef/coverage.json). These are offline candidates, not vehicle-validated readings. The build uses [ef.inc](profiles/ef.inc). The [four extra variants](profiles/candidates) are for bench comparison only and are not loaded automatically. The [D73N57B0 override](profiles/candidates/dde.profile) includes the complete captured KWP 1A80 identification response and requires an exact ECU match. All published profiles use `verified 1` as a configuration flag. This flag does not certify vehicle testing.
 
 | Petrol | Diesel |
 | --- | --- |
