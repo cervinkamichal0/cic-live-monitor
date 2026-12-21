@@ -1,5 +1,7 @@
 # BMW CIC Live Monitor
 
+The USB ZIP contains 90 separate `.profile` files in `plugins/n57-monitor/`. The 85 E/F definitions are also embedded. The extra D71N47A0 and MSV70 variants use a `candidate-` prefix to prevent filename collisions. External telemetry overrides still require an exact identity match.
+
 Live engine data on the original BMW CIC HIGH display. The plugin runs inside
 [CFW](https://github.com/josemalm32/cic-plugin-framework) and uses the iDrive controller.
 

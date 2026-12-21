@@ -150,6 +150,8 @@ def package(binaries,sdk,sdk_info,private_profile=None):
     target.mkdir(parents=True,exist_ok=True)
     sources={'plugin.ini':ROOT/'packaging/plugin.ini','dependencies.lock.json':ROOT/'dependencies.lock.json',
              'LVGL-LICENCE.txt':sdk/'LVGL-LICENCE.txt'}
+    from verify_package import profile_files
+    sources.update(profile_files())
     if private_profile:
         sources['dde.profile']=private_profile
     expected=set(binaries)|set(sources)

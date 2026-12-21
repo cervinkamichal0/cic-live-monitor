@@ -10,6 +10,20 @@ BINARIES={'n57_monitor.so','n57-render','n57-restore','n57-collect'}
 REQUIRED=BINARIES | {'plugin.ini','dependencies.lock.json','LVGL-LICENCE.txt'}
 PREFIX='plugins/n57-monitor/'
 
+def profile_files():
+    root = Path(__file__).resolve().parents[1] / 'profiles'
+    files = {}
+    for path in root.rglob('*.profile'):
+        name = path.name
+        if path.parent.name == 'candidates' and (root / 'ef' / name).exists():
+            name = 'candidate-' + name
+        if name in files:
+            raise ValueError('Duplicate profile: ' + name)
+        files[name] = path
+    if len(files) < 90 or len(list((root / 'ef').glob('*.profile'))) < 85:
+        raise ValueError('Incomplete profile catalog')
+    return files
+
 def verify_renderer_link(data,soname):
     """No production process may load either shared CFW UI library."""
     shoff,=struct.unpack_from('<I',data,32)
@@ -42,7 +56,13 @@ def verify_package(path):
         names=z.namelist()
         if 'receipt.json' not in names:raise ValueError('Missing receipt')
         receipt=json.loads(z.read('receipt.json'))
-        required=REQUIRED | ({'dde.profile'} if receipt.get('private_profile') else set())
+        profiles = profile_files()
+        required = REQUIRED | set(profiles)
+        for name, source in profiles.items():
+            if name == 'dde.profile' and receipt.get('private_profile'):
+                continue
+            if PREFIX+name not in names or z.read(PREFIX+name) != source.read_bytes():
+                raise ValueError('Missing or changed profile: ' + name)
         if len(set(names))!=len(names) or set(names)!={PREFIX+p for p in required}|{'receipt.json'}:
             raise ValueError('Package must contain only the independent app and receipt')
         if set(receipt['files'])!=required:raise ValueError('Receipt does not cover every file')

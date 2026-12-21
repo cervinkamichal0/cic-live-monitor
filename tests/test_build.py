@@ -11,6 +11,16 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 
 class BuildTests(unittest.TestCase):
+    def test_profile_inventory(self):
+        spec = importlib.util.spec_from_file_location('verify', ROOT/'tools/verify_package.py')
+        verify = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verify)
+        files = verify.profile_files()
+        self.assertEqual(set(files.values()), set((ROOT/'profiles').rglob('*.profile')))
+        self.assertEqual(len(files), len(set(k.lower() for k in files)))
+        self.assertEqual(files['MSV70.profile'], ROOT/'profiles/ef/MSV70.profile')
+        self.assertIn('candidate-MSV70.profile', files)
+
     def test_native_vehicle_entry(self):
         import configparser
         config = configparser.ConfigParser(interpolation=None)
