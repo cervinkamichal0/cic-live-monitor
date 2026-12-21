@@ -34,7 +34,7 @@ POSIX-only tests are skipped on Windows. A host run does not prove behaviour on 
 
 ```powershell
 python tools/build.py --sh4
-python tools/verify_package.py out/n57-monitor-0.3.10-cfw.zip
+python tools/verify_package.py out/bmw-cic-live-monitor-0.4.0-cfw.zip
 ```
 
 The ZIP holds the native adapter, `n57-collect`, `n57-render`, `n57-restore`, `plugin.ini`, the
@@ -52,17 +52,17 @@ profile:
 ```powershell
 python tools/dtc_catalog.py C:/EDIABAS/ECU/D73N57B0.prg private/diagnosis/dtc.h
 python tools/build.py --sh4 --private-profile private/diagnosis/dde.profile
-python tools/verify_package.py out/n57-monitor-0.3.10-private.zip
+python tools/verify_package.py out/bmw-cic-live-monitor-0.4.0-private.zip
 ```
 
 The private ZIP adds `dde.profile` and compiles the `D73N57B0` fault tables into the collector. Do not
-distribute it. The generic ZIP needs an external profile and carries no catalog.
+distribute it. Both packages include the E/F live-data catalog.
 
 ## Production build rules
 
 - Demo mode, V850 / node checks, passive MOST capture, identification probes and wire dumps are excluded
   from the production SH4 build (`N57_PRODUCTION`).
-- No EdiabasLib, PRG, private profile or test executable is ever packaged.
+- The public package excludes EdiabasLib, PRGs, private profiles and test executables.
 - The receipt revision must equal the SDK lock.
 
 ## Install in the car

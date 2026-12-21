@@ -3,6 +3,24 @@
 Versions are those of `N57_VERSION` in `include/n57/core.h`. An entry describes code changes, not car
 validation: see [validation](validation.md).
 
+## 0.4.0 - BMW CIC Live Monitor
+
+- Enable 85 built-in E/F profiles with automatic KWP and UDS selection.
+- Add primary and secondary ECU selection in Settings.
+- Adapt gauges, alerts, charts and DPF navigation to the selected ECU.
+- Keep the CFW identifier and settings directory for upgrades.
+
+- Add a batch EdiabasLib bench and native replay checks for unverified engine profiles.
+- Decode B8 length headers on the bench. Validate the single-measurement KWP F0
+  definition sequence, response prefixes and width before accepting a profile.
+
+## 0.3.11
+
+- Identify primary DME and DDE variants using BMW Diagnostics in the private build.
+- Select verified read profiles by ECU and full identity. Allow direct KWP 22 reads.
+- Filter pages, cards, favorites and alerts by available signals. Support explicit DPF absence.
+- Add an offline KWP candidate generator. Candidate files remain outside releases.
+
 ## 0.3.10: read only what is on screen
 - The collector reads only the signals on screen (page cards, chart favorites, alert limits and derived inputs); it
   reads everything only while the CSV log is on. New `N57/1 PAGE <page> <mask>` message and `n57_needed()`.

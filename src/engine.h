@@ -1,0 +1,76 @@
+/* Bind only compiled read definitions to protocol, target and BMW ECU ID.
+ * External overrides still require the complete observed identity. */
+typedef struct {
+ unsigned address,kwp,diag;
+ const char *variant,*name;
+ unsigned diesel;
+ const char *family,*definition;
+} EngineDef;
+#include "../profiles/ef.inc"
+
+static const EngineDef *engine_lookup(const N57Response *r,unsigned address)
+{
+ unsigned kwp,diag,i,rank=0;
+ const EngineDef *best=NULL;
+ const unsigned char *b=r->bytes;
+ char variant[9]="";
+ if(r->size>=14 && b[0]==0x5a && b[1]==0x80){
+  kwp=1;diag=b[10]*256u+b[11];
+  snprintf(variant,5,"%02X%02X",b[12],b[13]);
+  if(r->size>=16)snprintf(variant+4,5,"%02X%02X",b[14],b[15]);
+ }else if(r->size==6 && !memcmp(b,"\x62\xf1\x50",3)){
+  kwp=0;diag=b[3]*65536u+b[4]*256u+b[5];
+ }else return NULL;
+ for(i=0;i<sizeof engines/sizeof engines[0];i++){
+  const EngineDef *e=engines+i;
+  unsigned n=(unsigned)strlen(e->variant);
+  if(e->address!=address || e->kwp!=kwp || e->diag!=diag || n<rank)continue;
+  if(strcmp(e->variant,"*") && strncmp(variant,e->variant,n))continue;
+  if(rank==n && best && strcmp(best->name,e->name))return NULL;
+  best=e;rank=n;
+ }
+ return best;
+}
+
+static void engine_ident_profile(N57Profile *p,unsigned address,int kwp)
+{
+ memset(p,0,sizeof *p);
+ p->target=address;p->version=kwp?3:2;p->tester=kwp?0xf7:0xf4;
+}
+
+static int engine_matches(const N57Profile *p,const N57Response *r)
+{
+ return p->verified && p->match_size==r->size && !memcmp(p->match,r->bytes,r->size);
+}
+
+static int engine_select(N57Profile *p,const N57Response *r,const EngineDef *e,
+                         const char *data,const char *app)
+{
+ static N57Profile candidate;
+ char path[512],error[96];unsigned i;
+ if(engine_matches(p,r))return 1;
+ if(!e || engine_lookup(r,p->target)!=e || (p->version==3)!=e->kwp)return 0;
+ for(i=0;i<2;i++){
+  snprintf(path,sizeof path,"%s/%s.profile",i?app:data,e->name);
+  if(!n57_profile_load(path,&candidate,error,sizeof error) &&
+     candidate.target==p->target && candidate.tester==p->tester &&
+     (candidate.version==3)==(p->version==3) && engine_matches(&candidate,r)){
+   *p=candidate;return 1;
+  }
+ }
+ if(n57_profile_builtin(e->definition,&candidate) || !candidate.count ||
+    candidate.target!=p->target || candidate.tester!=p->tester ||
+    (candidate.version==3)!=e->kwp || strcmp(candidate.name,e->name))return 0;
+ *p=candidate;
+ return 1;
+}
+
+static unsigned engine_signals(const N57Profile *p,const EngineDef *e)
+{
+ unsigned i,mask=0;
+ for(i=0;i<p->count;i++)mask|=1u<<p->reads[i].signal;
+ /* Require filter-specific measurements, never just exhaust temperature. */
+ if(p->no_dpf || !e || !e->diesel || !(mask & N57_FILTER_MASK))
+  mask&=~N57_RANGE(N57_EGT,N57_PEDAL);
+ return mask;
+}

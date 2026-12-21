@@ -14,6 +14,8 @@ sealed class Bench : EdInterfaceBase
         // BMW-FAST header: short length in low six bits, otherwise length byte.
         int start = (tx[0] & 63) == 0 ? 4 : 3;
         int length = (tx[0] & 63) == 0 ? tx[3] : tx[0] & 63;
+        bool legacy = tx[0] == 0xb8 && tx.Length >= 4 && tx[3] == tx.Length - 4;
+        if (legacy) { start = 4; length = tx[3]; }
         byte[] q = tx.Skip(start).Take(length).ToArray();
         byte[] a;
         var raw = Environment.GetEnvironmentVariable("BENCH_RAW");
@@ -33,9 +35,9 @@ sealed class Bench : EdInterfaceBase
         }
         else throw new InvalidOperationException("Unmodelled request: " + Convert.ToHexString(q));
         var b = new List<byte>();
-        b.Add((byte)(a.Length < 64 ? 0x80 | a.Length : 0x80));
+        b.Add(legacy ? (byte)0xb8 : (byte)(a.Length < 64 ? 0x80 | a.Length : 0x80));
         b.Add(tx[2]); b.Add(tx[1]);
-        if (a.Length >= 64) b.Add((byte)a.Length);
+        if (legacy || a.Length >= 64) b.Add((byte)a.Length);
         b.AddRange(a); b.Add((byte)b.Sum(v => (int)v)); rx = b.ToArray();
         Exchanges.Add(new { request = Convert.ToHexString(q), response = Convert.ToHexString(a), target = tx[1], tester = tx[2] });
         return true;

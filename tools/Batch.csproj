@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <StartupObject>Batch</StartupObject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+    <OutputPath>../out/batch/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Batch.cs" />
+    <Compile Include="ediabas-reference/Program.cs" />
+    <Reference Include="EdiabasLib"><HintPath>../out/reference/bin/net8.0-windows10.0.26100.0/EdiabasLib.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

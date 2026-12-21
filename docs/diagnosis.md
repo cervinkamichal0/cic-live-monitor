@@ -1,6 +1,6 @@
 # Diagnosis: MOIP, KWP and profiles
 
-N57 Monitor reads the engine ECU (DDE `D73N57B0`, ECU address `12`) from inside the CIC. It never
+BMW CIC Live Monitor reads the selected engine ECU (primary `12` or secondary `13`) from inside the CIC. It never
 needs HSFZ, a cable or a laptop. Everything is **read-only**.
 
 <p align="center"><img src="images/moip-route.svg" width="95%" alt="Route from the collector through the MOIP service and the JBE gateway to the DDE"></p>
@@ -75,8 +75,10 @@ Older versions still load: v1 (single `22 <did>` reads) and v2 (provenance with 
 EdiabasLib revision, F303 dynamic definitions with `step` lines). The profile in `profiles/` is a
 static v1 identification candidate with `verified 0`; it is not telemetry.
 
-Without a verified profile **and** a matching identity no engine value is read and fault reading is
-disabled.
+The built-in catalog in `profiles/ef.inc` matches the ECU address, protocol and BMW
+identifier before selecting live-data jobs. KWP uses the diagnostic index and variant,
+UDS uses the F150 index. Unknown identifiers stop live polling. External profiles
+require an exact identity match. Fault reads require a separate verified definition.
 
 ## Generating a profile
 

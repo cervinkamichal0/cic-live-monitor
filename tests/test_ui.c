@@ -33,7 +33,7 @@ int main(int argc,char **argv){
  lv_disp_drv_init(&drv);drv.hor_res=(lv_coord_t)width;drv.ver_res=(lv_coord_t)height;
  drv.flush_cb=flush;drv.draw_buf=&buffer;display=lv_disp_drv_register(&drv);assert(display);
  assert(n57_ui_init(&ui,(int)width,(int)height)==0);
- n57_init(&m,1);for(i=0;i<150;i++){n57_demo(&m,i*1000u);n57_tick(&m,i*1000u);}
+ n57_init(&m,1);strcpy(m.identity,"DDE / D73N57B0 N57");for(i=0;i<150;i++){n57_demo(&m,i*1000u);n57_tick(&m,i*1000u);}
  for(page=0;page<N57_PAGES;page++){
   m.page=page;n57_ui_update(&ui,&m,149000);lv_refr_now(display);
   assert(has_text(ui.screen,"DEMO"));assert(presents);
@@ -84,12 +84,27 @@ int main(int argc,char **argv){
  snprintf(name,sizeof name,"out/preview/dpf-active-%u.ppm",width);image(name);
  n57_sample(&m,N57_REGEN,0,149000,N57_DEMO);n57_ui_update(&ui,&m,149000);
  assert(has_text(ui.screen,"Inactiva"));
+ m.spanish=0;strcpy(m.identity,"DME / MSD80 N53/N54");
+ n57_available(&m,N57_BIT(N57_RPM)|N57_BIT(N57_COOLANT)|N57_BIT(N57_OIL)|N57_BIT(N57_MAP)|
+    N57_BIT(N57_BARO)|N57_BIT(N57_TORQUE)|N57_BIT(N57_BOOST_TARGET)|N57_BIT(N57_RAIL)|
+    N57_BIT(N57_IAT)|N57_BIT(N57_MAF));
+ n57_sample(&m,N57_RAIL,132,149000,N57_DEMO);
+ m.page=N57_ENGINE;n57_ui_update(&ui,&m,149000);lv_refr_now(display);
+ assert(!has_text(ui.screen,"DPF") && !ui.values[N57_CORR1]);
+ snprintf(name,sizeof name,"out/preview/petrol-%u.ppm",width);image(name);
  n57_init(&m,0);m.spanish=1;n57_sample(&m,N57_RPM,3000,0,N57_DIAG);
  n57_ui_update(&ui,&m,0);lv_refr_now(display);assert(has_text(ui.screen,"3000"));
  assert(ui.needle[0]->opa==LV_OPA_COVER);
  n57_ui_update(&ui,&m,3u*n57_definition[N57_RPM].ttl);lv_refr_now(display);assert(has_text(ui.screen,"--"));
  assert(ui.needle[0]->opa==LV_OPA_TRANSP);
  snprintf(name,sizeof name,"out/preview/missing-%u.ppm",width);image(name);
+ n57_available(&m,N57_BIT(N57_RPM)|N57_BIT(N57_IAT));
+ n57_ui_update(&ui,&m,0);assert(!has_text(ui.screen,"DPF"));
+ assert(ui.values[N57_RPM] && !ui.values[N57_BOOST]);
+ m.page=N57_ENGINE;n57_ui_update(&ui,&m,0);
+ assert(ui.values[N57_IAT] && !ui.values[N57_CORR6]);
+ m.page=N57_CHARTS;n57_available(&m,N57_BIT(N57_RPM));
+ n57_ui_update(&ui,&m,0);assert(ui.series[0] && !ui.series[1] && !ui.series[2]);
  n57_ui_finish(&ui);lv_disp_remove(display);free(draw);free(pixels);
  puts("ui: real LVGL, six views, demo label, current/stale data, bounds OK");return 0;
 }

@@ -1,6 +1,6 @@
 # Architecture
 
-<p align="center"><img src="images/architecture.svg" width="95%" alt="N57 Monitor process diagram"></p>
+<p align="center"><img src="images/architecture.svg" width="95%" alt="BMW CIC Live Monitor process diagram"></p>
 
 ## Boundaries
 
@@ -14,7 +14,7 @@ paths at start, so the worker never keeps a borrowed host pointer after shutdown
 
 Capabilities may arrive after `init` (CFW 0.8.6 and later deliver them when the first entry gets focus).
 The worker and the host resources are taken the first time the capabilities are present, either in
-`init` or when the user selects **Open N57 Monitor**.
+`init` or when the user selects **Open BMW CIC Live Monitor**.
 
 | Component | Process | Contains | Never contains |
 |---|---|---|---|

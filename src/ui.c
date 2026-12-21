@@ -41,7 +41,7 @@ static void card(N57Ui *u,unsigned id,int x,int y,int w,int h)
 {
  lv_obj_t *p=panel(u->screen,x,y,w,h);
  label(p,n57_definition[id].name,14,9,w-28,&lv_font_montserrat_14,MUTED);
- u->values[id]=label(p,"--",14,h<90?29:38,w-28,
+ u->values[id]=label(p,"--",14,h<90?29:(h>130?h/2-12:38),w-28,
                       h<90?&lv_font_montserrat_28:&lv_font_montserrat_40,TEXT);
  u->value_fonts[id]=h<90?&lv_font_montserrat_28:&lv_font_montserrat_40;
 }
@@ -69,37 +69,47 @@ static void meter(N57Ui *u,unsigned index,unsigned signal,int x,int y,int size,i
 }
 static void build(N57Ui *u,const N57Model *m)
 {
- int w=u->width,h=u->height,top=86,bottom=h-61;unsigned i;
+ int w=u->width,h=u->height,top=86,bottom=h-61;unsigned i,tabs=0,tab=0;
  lv_obj_clean(u->screen);memset(u->values,0,sizeof u->values);memset(u->gauge,0,sizeof u->gauge);
  memset(u->value_fonts,0,sizeof u->value_fonts);
  memset(u->series,0,sizeof u->series);u->chart=NULL;u->detail=NULL;u->page=m->page;u->detail_id=m->detail;
- label(u->screen,"N57",24,15,100,&lv_font_montserrat_28,TEXT);
- label(u->screen,"E90  /  3.0 DIESEL  /  245 CV",124,24,w-330,&lv_font_montserrat_14,MUTED);
- {lv_obj_t *badge=label(u->screen,SOURCE_LABEL(m,"DDE"),w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
+ label(u->screen,"BMW CIC Live Monitor",24,19,250,&lv_font_montserrat_20,TEXT);
+ label(u->screen,m->identity,288,24,w-450,&lv_font_montserrat_14,MUTED);
+ {lv_obj_t *badge=label(u->screen,SOURCE_LABEL(m,"ECU"),w-145,18,120,&lv_font_montserrat_20,m->demo?AMBER:MUTED);
  lv_obj_set_style_text_align(badge,LV_TEXT_ALIGN_RIGHT,0);}
- for(i=0;i<N57_PAGES;i++){
-  int x=(int)i*w/N57_PAGES;lv_obj_t *p=panel(u->screen,x+3,h-43,w/N57_PAGES-6,39);
+ for(i=0;i<N57_PAGES;i++)tabs+=n57_visible(m,i);
+ for(i=0;i<N57_PAGES;i++)if(n57_visible(m,i)){
+  int x=(int)tab++*w/(int)tabs;lv_obj_t *p=panel(u->screen,x+3,h-43,w/(int)tabs-6,39);
   lv_obj_set_style_bg_color(p,lv_color_hex(m->page==i?0x293342:BG),0);
-  {lv_obj_t *t=label(p,pages[i],2,10,w/N57_PAGES-10,&lv_font_montserrat_14,m->page==i?AMBER:MUTED);
+  {lv_obj_t *t=label(p,pages[i],2,10,w/(int)tabs-10,&lv_font_montserrat_14,m->page==i?AMBER:MUTED);
    lv_obj_set_style_text_align(t,LV_TEXT_ALIGN_CENTER,0);}
  }
  u->status=label(u->screen,m->status,24,58,w-48,&lv_font_montserrat_14,MUTED);
- if(m->page==N57_DRIVE){
+ if(m->page==N57_DRIVE && (m->available&N57_DRIVE_MASK)==N57_DRIVE_MASK){
   int size=(h-142)*3/4;if(size>w*34/100)size=w*34/100;
-  meter(u,0,N57_RPM,w*4/100,top,size,6000);
+  meter(u,0,N57_RPM,w*4/100,top,size,!strncmp(m->identity,"DME / ",6)?10000:6000);
   meter(u,1,N57_BOOST,w*38/100,top,size,300);
   card(u,N57_POWER,w*73/100,top,w*24/100,(bottom-top-14)/2);
   card(u,N57_TORQUE,w*73/100,top+(bottom-top)/2,w*24/100,(bottom-top-14)/2);
   card(u,N57_OIL,w*4/100,bottom-72,w*30/100,68);
   card(u,N57_COOLANT,w*38/100,bottom-72,w*30/100,68);
- }else if(m->page==N57_ENGINE || m->page==N57_DPF){
+ }else if(m->page<=N57_DPF){
+  static const unsigned drive[]={N57_RPM,N57_BOOST,N57_POWER,N57_TORQUE,N57_OIL,N57_COOLANT};
   static const unsigned engine[]={N57_MAP,N57_BOOST_TARGET,N57_RAIL,N57_RAIL_TARGET,N57_IAT,N57_MAF,N57_INJECTION,N57_PEDAL,N57_CORR1,N57_CORR2,N57_CORR3,N57_CORR4,N57_CORR5,N57_CORR6};
   static const unsigned dpf[]={N57_REGEN,N57_SOOT,N57_ASH,N57_DPF_DIFF,N57_EGT,N57_EGT_DPF,N57_REGEN_DISTANCE};
-  const unsigned *ids=m->page==N57_ENGINE?engine:dpf;
-  unsigned count=m->page==N57_ENGINE?14u:7u;
-  int cols=w>=1100?5:4,rows=(int)(count+(unsigned)cols-1)/(int)cols;
-  int cw=(w-48)/cols,ch=(bottom-top)/rows;
-  for(i=0;i<count;i++)card(u,ids[i],24+(int)(i%(unsigned)cols)*cw,top+(int)(i/(unsigned)cols)*ch,cw-8,ch-8);
+  const unsigned *list=m->page==N57_DRIVE?drive:m->page==N57_ENGINE?engine:dpf;
+  unsigned ids[14],count=0,n=m->page==N57_DRIVE?6u:m->page==N57_ENGINE?14u:7u;
+  for(i=0;i<n;i++)if(m->available>>list[i]&1u)ids[count++]=list[i];
+  if(!count)return;
+  {
+   unsigned cols=count<=6?3u:(w>=1100?5u:4u),rows=(count+cols-1)/cols;
+   int ch=(bottom-top)/(int)rows;
+   for(i=0;i<count;i++){
+    unsigned left=count-(i/cols)*cols;
+    int cw=(w-48)/(int)(left<cols?left:cols);
+    card(u,ids[i],24+(int)(i%cols)*cw,top+(int)(i/cols)*ch,cw-8,ch-8);
+   }
+  }
  }else if(m->page==N57_CHARTS){
   static const unsigned colors[]={AMBER,0x6bbaff,0x6ed6b6};
   u->chart=lv_chart_create(u->screen);lv_obj_set_pos(u->chart,26,top+45);lv_obj_set_size(u->chart,w-52,bottom-top-55);
@@ -115,6 +125,7 @@ static void build(N57Ui *u,const N57Model *m)
   lv_chart_set_point_count(u->chart,N57_HISTORY);lv_chart_set_range(u->chart,LV_CHART_AXIS_PRIMARY_Y,0,1000);
   lv_chart_set_div_line_count(u->chart,5,6);
   for(i=0;i<3;i++){
+   if((i && m->favorites[i]==m->favorites[0]) || (i==2 && m->favorites[i]==m->favorites[1]))continue;
    label(u->screen,n57_definition[m->favorites[i]].name,26+(int)i*(w-52)/3,top,(w-52)/3,&lv_font_montserrat_14,colors[i]);
    u->series[i]=lv_chart_add_series(u->chart,lv_color_hex(colors[i]),LV_CHART_AXIS_PRIMARY_Y);
   }
@@ -123,6 +134,17 @@ static void build(N57Ui *u,const N57Model *m)
   lv_obj_t *p=panel(u->screen,24,top,w-48,bottom-top-8);
   label(p,"CENTRALITA MOTOR",18,15,w-84,&lv_font_montserrat_14,AMBER);
   label(p,m->identity,18,43,w-84,&lv_font_montserrat_20,TEXT);
+  if(m->live_only){
+   if(m->available){
+    unsigned count=0;
+    for(i=0;i<N57_BOOST;i++)if(m->available & N57_BIT(i))count++;
+    {char summary[96];
+     snprintf(summary,sizeof summary,spanish?"Datos en vivo   /   %u indicadores":"Live data   /   %u signals",count);
+     label(p,summary,18,102,w-84,&lv_font_montserrat_20,AMBER);}
+   }
+   label(p,spanish?"Izq/der: cambiar de pagina":"Left/right: change page",18,152,w-84,&lv_font_montserrat_14,MUTED);
+   return;
+  }
   {
    unsigned at=m->opened_fault?m->scroll:m->fault_index;
    unsigned total=m->opened_fault?m->freeze_count:m->dtc_count+1;
@@ -137,7 +159,8 @@ static void build(N57Ui *u,const N57Model *m)
    }
   }
  }else {
-  const char *items[7];char limits[3][96];items[0]=m->units_cv?"Potencia: CV":"Potencia: kW";
+  const char *items[8];char limits[3][96];items[0]=m->units_cv?"Potencia: CV":"Potencia: kW";
+  items[7]=m->secondary?(spanish?"Centralita secundaria (13)":"Secondary ECU (13)"):(spanish?"Centralita principal (12)":"Primary ECU (12)");
   items[1]=m->logging?"Registro CSV: activado":"Registro CSV: desactivado";
   items[2]="Exportar registros a USB";items[3]="Reiniciar maximos de sesion";
   for(i=0;i<3;i++){
@@ -146,8 +169,9 @@ static void build(N57Ui *u,const N57Model *m)
    else snprintf(limits[i],sizeof limits[i],"%s: desactivado",names[i]);
    items[4+i]=limits[i];
   }
-  for(i=0;i<7;i++){
-   lv_obj_t *p=panel(u->screen,24,top+(int)i*46,w-48,40);
+  tab=0;
+  for(i=0;i<8;i++)if(n57_setting_visible(m,i)){
+   lv_obj_t *p=panel(u->screen,24,top+(int)tab++*41,w-48,38);
    lv_obj_set_style_bg_color(p,lv_color_hex(m->selected==i?0x293342:PANEL),0);
    label(p,items[i],18,9,w-84,&lv_font_montserrat_20,m->selected==i?AMBER:TEXT);
   }
@@ -173,6 +197,9 @@ static unsigned long mix(unsigned long h,const void *p,size_t n)
 static unsigned long build_key(const N57Model *m)
 {
  unsigned long h=2166136261UL;unsigned i;
+ h=mix(h,&m->live_only,sizeof m->live_only);
+ h=mix(h,&m->secondary,sizeof m->secondary);
+ h=mix(h,&m->available,sizeof m->available);
  h=mix(h,&m->spanish,sizeof m->spanish);
  h=mix(h,&m->page,sizeof m->page);h=mix(h,&m->detail,sizeof m->detail);
  h=mix(h,&m->selected,sizeof m->selected);h=mix(h,&m->demo,sizeof m->demo);
@@ -225,7 +252,7 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
  for(i=0;i<N57_SIGNALS;i++)if(u->values[i]){
   if(n57_valid(m,i,now)){
    double value=n57_display_value(m,i);
-   if(m->page==N57_DRIVE && (i==N57_RPM || i==N57_BOOST))
+   if(u->gauge[0] && (i==N57_RPM || i==N57_BOOST))
     snprintf(b,sizeof b,i==N57_RPM?"%.0f":"%.2f",value);
    else if(i==N57_REGEN)snprintf(b,sizeof b,"%s",value>=0.5?(spanish?"Activa":"Active"):(spanish?"Inactiva":"Inactive"));
    else snprintf(b,sizeof b,(i==N57_BOOST || i==N57_CORR1 || (i>=N57_CORR2 && i<=N57_CORR6))?"%.2f %s":"%.0f %s",value,!spanish && i==N57_POWER && m->units_cv?"PS":!spanish && !strcmp(n57_display_unit(m,i),"mg/ciclo")?"mg/cycle":n57_display_unit(m,i));
@@ -268,7 +295,9 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
   unsigned series,j;
   for(series=0;series<3;series++){
    const N57Definition *def=&n57_definition[m->favorites[series]];
-   lv_coord_t *points=lv_chart_get_y_array(u->chart,u->series[series]);
+   lv_coord_t *points;
+   if(!u->series[series])continue;
+   points=lv_chart_get_y_array(u->chart,u->series[series]);
    for(j=0;j<N57_HISTORY;j++){
     if(j<N57_HISTORY-m->history_count)points[j]=LV_CHART_POINT_NONE;
     else {

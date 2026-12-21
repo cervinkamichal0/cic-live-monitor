@@ -81,6 +81,15 @@ class JobTests(unittest.TestCase):
                              ('step 0 2c03f303 6c03f303\n',''),('dtc 19020c 5902','dtc 14020c 5402')]:
             r=subprocess.run([str(self.exe),'validate',str(self.profile(PROFILE.replace(before,after)))],cwd=ROOT,capture_output=True,text=True)
             self.assertEqual(r.returncode,3,r.stdout)
+    def test_kwp_local_block_requires_matching_steps(self):
+        head=PROFILE.split('job 0')[0].replace('PROFILE 2','PROFILE 3').replace('62f150010203','5a8001020304')
+        body='job 0 RPM 21F0 61F0\nstep 0 2CF004 6CF004\nstep 0 2CF0020102580001 6CF00201\nvalue 0 0 2 2 0 0 1 0\n'
+        for sample in [body,body.replace('step 0 2CF004 6CF004\n',''),
+                       body.replace('010258','010158'),body.replace('21F0','21FF'),
+                       body.replace('2CF004','2CF005'),body.replace('21F0 61F0','224000 624000')]:
+            result=subprocess.run([str(self.exe),'validate',str(self.profile(head+sample))],cwd=ROOT,capture_output=True)
+            self.assertEqual(result.returncode,0 if sample==body else 3)
+
     def test_nack_is_gateway_failure(self):
         def server(s):
             receive(s);s.sendall(frame(0xff,b''))

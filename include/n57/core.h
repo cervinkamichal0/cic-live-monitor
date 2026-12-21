@@ -2,7 +2,7 @@
 #define N57_CORE_H
 #include <stddef.h>
 #include <stdint.h>
-#define N57_VERSION "0.3.10"
+#define N57_VERSION "0.4.0"
 #define N57_HISTORY 301
 #define N57_PAGES 6
 #define N57_WIRE_MAX 192
@@ -14,6 +14,11 @@ enum N57Signal {
  N57_CORR1, N57_CORR2, N57_CORR3, N57_CORR4, N57_CORR5, N57_CORR6,
  N57_BOOST, N57_POWER, N57_SIGNALS
 };
+#define N57_BIT(id) (1u<<(id))
+#define N57_RANGE(first,end) (N57_BIT(end)-N57_BIT(first))
+#define N57_FILTER_MASK N57_RANGE(N57_EGT_DPF,N57_PEDAL)
+#define N57_DRIVE_MASK (N57_RANGE(N57_RPM,N57_MAP)|N57_BIT(N57_TORQUE)|N57_BIT(N57_POWER)|N57_BIT(N57_BOOST))
+#define N57_ENGINE_MASK (N57_BIT(N57_MAP)|N57_RANGE(N57_BOOST_TARGET,N57_EGT)|N57_RANGE(N57_PEDAL,N57_BOOST))
 enum N57Quality { N57_MISSING, N57_VALID, N57_REJECTED };
 enum N57Source { N57_DIAG=1, N57_CIC=2, N57_DEMO=3 };
 enum N57Page { N57_DRIVE, N57_ENGINE, N57_DPF, N57_CHARTS, N57_DIAG_PAGE, N57_SETTINGS };
@@ -24,6 +29,7 @@ typedef struct { double value[3]; unsigned valid; uint32_t stamp; } N57Point;
 typedef struct {
  N57Sample sample[N57_SIGNALS];
  N57Point history[N57_HISTORY];
+ unsigned available,secondary,live_only;
  unsigned history_head, history_count, page, selected, detail, demo;
  unsigned favorites[3], favorite_slot, units_cv, logging, log_error;
  double limits[3]; /* Personal upper limits: coolant C, oil C, relative boost bar. 0=off. */
@@ -41,6 +47,9 @@ void n57_derive(N57Model *m, uint32_t now);
 void n57_tick(N57Model *m, uint32_t now);
 void n57_demo(N57Model *m, uint32_t now);
 int n57_key(N57Model *m, unsigned key, unsigned steps, unsigned pressed);
+void n57_available(N57Model *m,unsigned mask);
+unsigned n57_setting_visible(const N57Model *m,unsigned index);
+unsigned n57_visible(const N57Model *m,unsigned page);
 unsigned n57_interval(unsigned id, unsigned page);
 /* Bit mask of the signals the current screen needs (page cards, chart favorites, personal
  * alert limits, plus the inputs of derived values). The collector reads nothing else. */

@@ -88,7 +88,8 @@ class Compiler:
         if source.name in ('module.c','ui.c'):headers+=(ROOT/'src/text.h').read_bytes()
         if source.name=='module.c':headers+=(ROOT/'src/language.h').read_bytes()
         if source.name=='collector.c':
-            headers+=(ROOT/'src/freeze.h').read_bytes()
+            headers+=(ROOT/'src/freeze.h').read_bytes()+(ROOT/'src/engine.h').read_bytes()
+            headers+=(ROOT/'profiles/ef.inc').read_bytes()
             table=ROOT/'private/diagnosis/dtc.h'
             if table.exists():headers+=table.read_bytes()
         key=hashlib.sha256((str(source)+'\0'+' '.join(flags)).encode()+source.read_bytes()+headers).hexdigest()[:20]
@@ -159,13 +160,13 @@ def package(binaries,sdk,sdk_info,private_profile=None):
     version = fields['version']
     if f'#define N57_VERSION "{version}"' not in (ROOT/'include/n57/core.h').read_text():
         raise ValueError('N57_VERSION differs from plugin.ini')
-    receipt={'app':'N57 Monitor','version':version,'menu':fields['menu'],'state':'BUILD_ONLY_NOT_VEHICLE_VALIDATED',
+    receipt={'app':'BMW CIC Live Monitor','version':version,'menu':fields['menu'],'state':'BUILD_ONLY_NOT_VEHICLE_VALIDATED',
              'private_profile':bool(private_profile),'lvgl_link':'static',
              'diagnosis_transport':'PROFILE_GATED_READ_ONLY',
              'cfw':sdk_info,'dependencies':LOCK,'files':{p.name:{'bytes':p.stat().st_size,'sha256':sha(p)} for p in sorted(target.iterdir())}}
     (ROOT/'out/receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
     suffix='private' if private_profile else 'cfw'
-    package_path=ROOT/f'out/n57-monitor-{version}-{suffix}.zip'
+    package_path=ROOT/f'out/bmw-cic-live-monitor-{version}-{suffix}.zip'
     candidate=package_path.with_suffix('.tmp')
     with zipfile.ZipFile(candidate,'w',zipfile.ZIP_DEFLATED) as z:
         for p in sorted(target.iterdir()):

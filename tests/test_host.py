@@ -6,6 +6,14 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 class CoreTests(unittest.TestCase):
+    def test_engines(self):
+        exe=ROOT/'out/host/test_engines.exe'
+        exe.parent.mkdir(parents=True,exist_ok=True)
+        subprocess.run(['gcc','-std=c99','-Wall','-Wextra','-Werror','-Iinclude',
+                        'tests/test_engines.c','src/core.c','src/profile.c','-o',str(exe)],
+                       cwd=ROOT,check=True)
+        subprocess.run([str(exe)],cwd=ROOT,check=True)
+
     def test_tda_check(self):
         exe=ROOT/'out/host/test_tda_check.exe'
         exe.parent.mkdir(parents=True,exist_ok=True)

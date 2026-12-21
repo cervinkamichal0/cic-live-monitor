@@ -145,7 +145,7 @@ static void *worker(void *unused)
      n57_ipc_send(fd,ui,g.spanish?"N57/1 LANG es":"N57/1 LANG en");
      pthread_mutex_unlock(&mutex);}
     else if(!strcmp(packet,"N57/1 OPEN") || !strcmp(packet,"N57/1 CLOSED")){
-     pthread_mutex_lock(&mutex);g.nav.opened_fault=!strcmp(packet,"N57/1 OPEN");pthread_mutex_unlock(&mutex);
+     pthread_mutex_lock(&mutex);g.nav.detail=0;g.nav.opened_fault=!strcmp(packet,"N57/1 OPEN");pthread_mutex_unlock(&mutex);
     }
     else if(!strcmp(packet,"N57/1 EXIT")){
      failure("Vista cerrada");
@@ -225,7 +225,7 @@ static int rows(void *self,char out[][CICFW_ROW_MAX],int max)
  (void)self;if(max<2)return 0;
  char text[128];
  pthread_mutex_lock(&mutex);
- strcpy(out[0],display_text("Abrir N57 Monitor",g.spanish,text,sizeof text));
+ strcpy(out[0],display_text("Abrir BMW CIC Live Monitor",g.spanish,text,sizeof text));
  g.actions=1;
  snprintf(out[1],CICFW_ROW_MAX,"%.63s",display_text(g.status,g.spanish,text,sizeof text));
  pthread_mutex_unlock(&mutex);

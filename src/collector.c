@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "engine.h"
 static volatile sig_atomic_t stopped;
 /* CFW captures this process in the plugin log. Write each trace as one line. */
 static void trace(const char *what,const unsigned char *b,unsigned n)
@@ -56,7 +57,8 @@ static void publish(int fd,const char *to,const N57Model *m,const char *status,
   if(slot==N57_RPM && pair)snprintf(b,sizeof b,"N57/1 P %.9g %.9g %lu %u",rpm->value,torque->value,(unsigned long)rpm->stamp,rpm->source);
   else if(slot<N57_BOOST)n57_wire_sample(b,sizeof b,slot,&m->sample[slot]);
   else if(slot==N57_BOOST)snprintf(b,sizeof b,"N57/1 T %.95s",status);
-  else if(slot==N57_BOOST+1)snprintf(b,sizeof b,"N57/1 I %.95s",identity);
+  else if(slot==N57_BOOST+1 && !m->available)snprintf(b,sizeof b,"N57/1 I %.95s",identity);
+  else if(slot==N57_BOOST+1)snprintf(b,sizeof b,"N57/1 CAP %x %u %u %.95s",m->available,m->secondary,m->live_only,identity);
   else if(slot==N57_BOOST+2)snprintf(b,sizeof b,"N57/1 LOGSTATE %u %u",m->logging,m->log_error);
   else {
    unsigned at=slot-N57_BOOST-3;
@@ -77,7 +79,7 @@ static void read_dtc(N57Session *s,N57Model *m,int probe,int verified,int ready,
  if(!n57_dtc_allowed(probe,verified,ready) || !s->opened || !p->dtc.size){
   fprintf(stderr,"[collector %lu] DTC blocked identify_only=%d verified=%d ready=%d session=%u configured=%u\n",
           (unsigned long)n57_now(),probe,verified,ready,s->opened,(unsigned)(p->dtc.size!=0u));
-  strcpy(m->dtc[0],"Se requiere perfil e identidad DDE verificados");return;
+  strcpy(m->dtc[0],"Se requiere perfil e identidad ECU verificados");return;
  }
  {
   int r=n57_session_query(s,p->dtc.request,p->dtc.size,p->dtc.prefix,p->dtc.prefix_size,&response);
@@ -93,7 +95,7 @@ static void read_dtc(N57Session *s,N57Model *m,int probe,int verified,int ready,
     }else
     snprintf(m->dtc[m->dtc_count++],64,"DTC %02X%02X / estado %02X",response.bytes[pos],response.bytes[pos+1],response.bytes[pos+2]);
    fprintf(stderr,"[collector %lu] DTC records=%u\n",(unsigned long)n57_now(),n);
-   if(!m->dtc_count){strcpy(m->dtc[0],"Sin codigos devueltos por la DDE");m->dtc_count=1;}
+   if(!m->dtc_count){strcpy(m->dtc[0],"Sin codigos devueltos por la ECU");m->dtc_count=1;}
    return;
   }
   if(!r && (response.size<3 || (response.size-3u)%4u))trace("DTC payload has invalid record length",0,0);
@@ -103,7 +105,7 @@ static void read_dtc(N57Session *s,N57Model *m,int probe,int verified,int ready,
  for(pos=3;pos+3<response.size && m->dtc_count<8;pos+=4)
   snprintf(m->dtc[m->dtc_count++],64,"DTC %02X%02X%02X / estado %02X",response.bytes[pos],response.bytes[pos+1],response.bytes[pos+2],response.bytes[pos+3]);
  fprintf(stderr,"[collector %lu] DTC records=%u\n",(unsigned long)n57_now(),(response.size-3u)/4u);
- if(!m->dtc_count){strcpy(m->dtc[0],"Sin codigos devueltos por la DDE");m->dtc_count=1;}
+ if(!m->dtc_count){strcpy(m->dtc[0],"Sin codigos devueltos por la ECU");m->dtc_count=1;}
 }
 int main(int argc,char **argv)
 {
@@ -112,7 +114,7 @@ int main(int argc,char **argv)
  char path[448],ui[96],ctl[96],logdir[448],packet[N57_WIRE_MAX],status[96],identity[96];
  uint32_t now,last_log=0,last_id=0,due[N57_PROFILE_READS],dtc_generation=0;
  unsigned page=0,need=0xffffffffu,ready=0,valid_profile=0,next=0,cursor=0,failures=0;
- int fd,probe_only,demo,ioc_check,attempted=0;
+ int fd,probe_only,demo,ioc_check,attempted=0,automatic=0;
  unsigned long parent;char *end;
 #ifdef N57_PRODUCTION
  if(argc!=6 || strlen(argv[1])>N57_SESSION_MAX || strlen(argv[2])>380 ||
@@ -129,9 +131,9 @@ int main(int argc,char **argv)
  demo=!strcmp(argv[4],"--demo");probe_only=!strcmp(argv[4],"--identify");
  ioc_check=!strcmp(argv[4],"--moip-check");
 #endif
- n57_init(&m,demo);memset(&log,0,sizeof log);memset(due,0,sizeof due);memset(&profile,0,sizeof profile);memset(&control,0,sizeof control);
+ n57_init(&m,demo);if(!demo)m.available=0;memset(&log,0,sizeof log);memset(due,0,sizeof due);memset(&profile,0,sizeof profile);memset(&control,0,sizeof control);
  n57_session_init(&diag);
- strcpy(status,demo?"DEMO - sin conexion al vehiculo":"Falta perfil DDE verificado");
+ strcpy(status,demo?"DEMO - sin conexion al vehiculo":"Falta perfil ECU verificado");
  strcpy(identity,demo?"N57 3.0 / datos simulados":"Sin identificacion verificada");
  signal(SIGTERM,stop);signal(SIGINT,stop);signal(SIGHUP,stop);signal(SIGPIPE,SIG_IGN);
  snprintf(ui,sizeof ui,"%s/ui",argv[1]);snprintf(ctl,sizeof ctl,"%s/ctl",argv[1]);
@@ -162,9 +164,16 @@ int main(int argc,char **argv)
    loaded=n57_profile_load(path,&profile,status,sizeof status)==0;
   }
   valid_profile=loaded && (probe_only || profile.verified);
+  automatic=!probe_only && valid_profile && profile.target==0x12;
+  m.secondary=profile.target==0x13;
+  if(!loaded && !probe_only){
+   engine_ident_profile(&profile,0x12,1);
+   automatic=valid_profile=1;
+   strcpy(status,"Identificando ECU");
+  }
   fprintf(stderr,"[collector %lu] profile gate: %s\n",(unsigned long)n57_now(),
           !loaded?status:(valid_profile?"accepted":"loaded but unverified"));
-  if(!valid_profile)strcpy(status,"Falta perfil DDE verificado / no se consulta el motor");
+  if(!valid_profile)strcpy(status,"Falta perfil ECU verificado / no se consulta el motor");
  }
 #ifndef N57_PRODUCTION
  if(!demo && !ioc_check)n57_diag_trace=trace;
@@ -174,6 +183,22 @@ int main(int argc,char **argv)
   int n;now=n57_now();
   while((n=n57_ipc_recv(fd,packet,sizeof packet))>0 && !stopped && (unsigned long)getppid()==parent){
    unsigned v,op,arg;int used=0;uint32_t id;
+   unsigned bank;
+   if(sscanf(packet,"N57/1 PAGE %u %x %u %n",&v,&arg,&bank,&used)==3 &&
+      used && !packet[used] && v<N57_PAGES && bank<=1){
+    page=v;need=arg;
+    if(!demo && !ioc_check && !probe_only && bank!=m.secondary){
+     unsigned kwp=profile.version==3;
+     n57_session_close(&diag);
+     m.secondary=bank;m.available=0;ready=0;valid_profile=1;automatic=1;
+     next=failures=cursor=0;last_id=now-5000u;
+     memset(m.sample,0,sizeof m.sample);memset(due,0,sizeof due);
+     m.dtc_count=0;listed_count=0;
+     strcpy(identity,"ECU");strcpy(status,"Identificando ECU");
+     engine_ident_profile(&profile,0x12u+bank,kwp);
+    }
+    continue;
+   }
    if(sscanf(packet,"N57/1 PAGE %u %x %n",&v,&arg,&used)==2 && used && !packet[used] && v<N57_PAGES){page=v;need=arg;continue;}
    n=n57_command_accept(&control,packet,&id,&op,&arg);if(n<0)continue;
    if(n==1 && !ioc_check){
@@ -195,7 +220,7 @@ int main(int argc,char **argv)
   if(ready && !probe_only && !diag.opened){
    unsigned i;ready=0;last_id=n57_now();
    for(i=0;i<N57_BOOST;i++)m.sample[i].quality=N57_REJECTED;
-   strcpy(status,"Conexion DDE perdida / reintentando identificacion");
+   strcpy(status,"Conexion ECU perdida / reintentando identificacion");
   }
 #ifndef N57_PRODUCTION
   if(demo)n57_demo(&m,now);
@@ -205,31 +230,44 @@ int main(int argc,char **argv)
    int r=identify(&diag,&profile,&response);last_id=n57_now();attempted=1;
    diag_result("identify",r,&response);
    if(probe_only)n57_session_close(&diag);
+   if(r && !probe_only && automatic){
+    unsigned address=profile.target;int kwp=profile.version!=3;
+    n57_session_close(&diag);engine_ident_profile(&profile,address,kwp);
+    last_id=n57_now()-(kwp?0u:4500u);
+    strcpy(status,"Identificando ECU");
+    continue;
+   }
    if(!r){
+    const EngineDef *engine=engine_lookup(&response,profile.target);
 #ifdef N57_PRODUCTION
-    snprintf(identity,sizeof identity,"DDE / %.63s",profile.name);
+    strcpy(identity,"ECU");
 #else
     unsigned j;size_t at=0;
     fputs("ECU_IDENTIFICATION_OK ",stdout);for(j=0;j<response.size;j++)fprintf(stdout,"%02X",response.bytes[j]);fputs("\n",stdout);fflush(stdout);
     for(j=0;j<response.size && j<32;j++)at+=(size_t)snprintf(identity+at,sizeof identity-at,"%02X",response.bytes[j]);
     if(response.size>32)strcat(identity,"...");
 #endif
+    if(engine)snprintf(identity,sizeof identity,"%s / %s %s",engine->diesel?"DDE":"DME",engine->name,engine->family);
     if(probe_only){ready=1;strcpy(status,"Identificacion recibida / perfil aun sin verificar");}
-    else if(response.size==profile.match_size && !memcmp(response.bytes,profile.match,response.size)){
-     ready=1;strcpy(status,"DDE identificada / valores de solo lectura");
-    }else {valid_profile=0;n57_session_close(&diag);strcpy(status,"Identidad DDE distinta: perfil rechazado");}
-   }else if(r==1)snprintf(status,sizeof status,"DDE rechazo la peticion (NRC=%02X)",response.nrc);
+    else if(engine_select(&profile,&response,engine,argv[2],argv[3])){
+     if(!engine)snprintf(identity,sizeof identity,"ECU / %.63s",profile.name);
+     m.available=engine_signals(&profile,engine);
+     m.live_only=!profile.verified || !profile.dtc.size;
+     automatic=0;ready=1;strcpy(status,"ECU identificada / valores de solo lectura");
+    }else {m.available=0;valid_profile=0;n57_session_close(&diag);strcpy(status,"ECU sin perfil de lectura compatible");}
+   }else if(r==1)snprintf(status,sizeof status,"ECU rechazo la peticion (NRC=%02X)",response.nrc);
    else if(r==4 && response.gateway_nrc)
     snprintf(status,sizeof status,"TAS rechazo la peticion (NRC=%02X)",response.gateway_nrc);
    else if(r==4)strcpy(status,"HSFZ rechazo la peticion (NACK)");
-   else if(r==2)strcpy(status,response.ack?"HSFZ ACK recibido / sin respuesta DDE":"Sin ACK ni respuesta valida");
+   else if(r==2)strcpy(status,response.ack?"HSFZ ACK recibido / sin respuesta ECU":"Sin ACK ni respuesta valida");
    else strcpy(status,"Error de conexion o respuesta invalida / ver log CFW");
   }else if(ready && !probe_only){
    unsigned checked;
    for(checked=0;checked<profile.job_count;checked++){
     unsigned at=(next+checked)%profile.job_count,i,interval=0xffffffffu;
     /* Read only what is on screen; with the CSV log on every signal is recorded. */
-    for(i=0;i<profile.count;i++)if(profile.reads[i].job==at && (m.logging || (need>>profile.reads[i].signal&1u))){
+    for(i=0;i<profile.count;i++)if(profile.reads[i].job==at &&
+       (m.available & N57_BIT(profile.reads[i].signal)) && (m.logging || (need & N57_BIT(profile.reads[i].signal)))){
      unsigned ms=n57_interval(profile.reads[i].signal,page);if(ms<interval)interval=ms;
     }
     if(interval!=0xffffffffu && (uint32_t)(now-due[at])>=interval){
@@ -237,7 +275,7 @@ int main(int argc,char **argv)
      memset(&response,0,sizeof response);
      r=n57_job_read(&diag,&profile,at,values,&response);
      due[at]=n57_now();next=(at+1u)%profile.job_count;
-     for(i=0;i<profile.count;i++)if(profile.reads[i].job==at && !r)
+     for(i=0;i<profile.count;i++)if(profile.reads[i].job==at && !r && (m.available>>profile.reads[i].signal&1u))
       n57_sample(&m,profile.reads[i].signal,values[i],due[at],N57_DIAG);
      failures=r?failures+1u:0u;
      if(r && failures<3u){
@@ -248,7 +286,7 @@ int main(int argc,char **argv)
       diag_result(operation,r,&response);
       n57_session_close(&diag);ready=0;last_id=n57_now();
       for(i=0;i<N57_BOOST;i++)m.sample[i].quality=N57_REJECTED;
-      strcpy(status,"Trabajo DDE rechazado / reintentando identificacion");
+      strcpy(status,"Trabajo ECU rechazado / reintentando identificacion");
      }
      break;
     }

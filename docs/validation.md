@@ -1,5 +1,28 @@
 # Validation status
 
+
+## 0.4.0 profile coverage
+
+The host suite selects 85 profiles across 182 ECU identifiers and checks the address,
+protocol and signal masks. The LVGL host renders cover petrol and diesel layouts at
+800 and 1280 pixels. Both SH4 packages include the same live-data definitions.
+
+To rebuild the catalog, prepare the pinned EdiabasLib reference and place the
+BMW Diagnostics checkout next to this repository. The generator reads local PRGs
+from the EDIABAS ECU and EnglishEcu directories.
+
+```powershell
+dotnet build tools/Batch.csproj -p:BaseIntermediateOutputPath=../out/batchobj/
+python tools/generate_ef.py
+python tools/package_ef.py
+python tools/engines.py
+python -m unittest discover -s tests
+```
+
+The offline replay exercises 931 signal mappings with 7,382 inputs, including
+out-of-range values. The exported catalog contains the selector and read definitions.
+Vehicle identities, PRGs and fault tables remain local.
+
 Three levels of evidence, never mixed: **host** (PC tests and renders), **build** (SH4 ELF and package
 checks) and **car** (E90). Emulated QNX is listed separately when it was used. Only the car level proves
 behaviour in the vehicle.

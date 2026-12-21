@@ -65,7 +65,7 @@ def verify_package(path):
                 if marker in data:raise ValueError('Lab mode in '+name+': '+repr(marker))
         plugin=z.read(PREFIX+'plugin.ini').decode()
         metadata=plugin.splitlines()
-        expected = {'id':'n57-monitor', 'name':'N57 Monitor', 'type':'native',
+        expected = {'id':'n57-monitor', 'name':'BMW CIC Live Monitor', 'type':'native',
                     'lib':'n57_monitor.so', 'menu':'VehicleInformation', 'autostart':'0',
                     'version':receipt['version']}
         for key, value in expected.items():

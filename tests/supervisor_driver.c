@@ -40,7 +40,7 @@ int main(int argc,char **argv){
  }else {n57_sleep(200);assert(async_returned==1);
   {
    char rows[2][CICFW_ROW_MAX];assert(m->rows(self,rows,2)==2);
-   assert(!strcmp(rows[0],"Open N57 Monitor"));
+   assert(!strcmp(rows[0],"Open BMW CIC Live Monitor"));
    assert(strstr(rows[1],"Renderer stopped"));
   }
  }

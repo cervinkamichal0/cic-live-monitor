@@ -5,7 +5,7 @@
 #include <string.h>
 
 const N57Definition n57_definition[N57_SIGNALS] = {
- {"RPM","rpm",0,6000,2000}, {"Refrigerante","C",-50,150,5000},
+ {"RPM","rpm",0,10000,2000}, {"Refrigerante","C",-50,150,5000},
  {"Aceite","C",-50,180,5000}, {"Admision absoluta","hPa",100,4500,2000},
  {"Atmosferica","hPa",400,1200,5000}, {"Par motor","Nm",-300,1000,2000},
  {"Turbo objetivo abs.","hPa",100,4500,2000}, {"Rail","bar",0,2500,2000},
@@ -27,9 +27,10 @@ void n57_init(N57Model *m, int demo)
  demo=0;
 #endif
  memset(m,0,sizeof *m);
+ m->available=(1u<<N57_SIGNALS)-1u;
  m->demo=demo!=0; m->units_cv=1;
  m->favorites[0]=N57_RPM; m->favorites[1]=N57_BOOST; m->favorites[2]=N57_OIL;
- strcpy(m->status,demo?"DEMO - sin conexion al vehiculo":"DDE sin identificar");
+ strcpy(m->status,demo?"DEMO - sin conexion al vehiculo":"ECU sin identificar");
  strcpy(m->identity,demo?"N57 3.0 / datos simulados":"Sin identificacion verificada");
 }
 
@@ -122,6 +123,42 @@ void n57_demo(N57Model *m,uint32_t now)
 }
 
 #endif
+#define HAS(id) (mask & (1u<<(id)))
+unsigned n57_setting_visible(const N57Model *m,unsigned index)
+{
+ static const unsigned alert[]={N57_COOLANT,N57_OIL,N57_BOOST};
+ if(index==7)return 1;
+ if(index==0)return !!(m->available & N57_BIT(N57_POWER));
+ return index<4 || (index<7 && (m->available & N57_BIT(alert[index-4])));
+}
+unsigned n57_visible(const N57Model *m,unsigned page)
+{
+ unsigned mask=m->available;
+ if(page==N57_DPF)return !!(mask & N57_FILTER_MASK);
+ if(page==N57_ENGINE)return !!(mask & N57_ENGINE_MASK);
+ if(page==N57_DRIVE)return !!(mask & N57_DRIVE_MASK);
+ return page==N57_CHARTS?!!mask:1u;
+}
+void n57_available(N57Model *m,unsigned mask)
+{
+ unsigned i,j;
+ mask&=(1u<<N57_BOOST)-1u;
+ if(HAS(N57_MAP) && HAS(N57_BARO))mask|=1u<<N57_BOOST;
+ if(HAS(N57_RPM) && HAS(N57_TORQUE))mask|=1u<<N57_POWER;
+ if(m->available==mask)return;
+ m->available=mask;m->history_count=m->history_head=m->detail=0;
+ if(!n57_visible(m,m->page))m->page=N57_DIAG_PAGE;
+ m->selected=m->page==N57_SETTINGS && !n57_setting_visible(m,0);
+ if(!mask)return;
+ if(m->page<N57_DIAG_PAGE)while(!HAS(m->selected))m->selected++;
+ for(i=0;i<3;i++)if(!HAS(m->favorites[i])){
+  for(j=0;j<N57_SIGNALS;j++)if(HAS(j) && (!i || j!=m->favorites[0]) && (i<2 || j!=m->favorites[1]))break;
+  if(j==N57_SIGNALS)for(j=0;!HAS(j);j++){}
+  m->favorites[i]=j;
+ }
+}
+#undef HAS
+
 int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
 {
  unsigned count;
@@ -142,9 +179,10 @@ int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
  }
  if(key==2) {if(m->detail){m->detail=0;return N57_CMD_NONE;}return N57_CMD_EXIT;}
  if(key==8) {
-  if(m->page==N57_DIAG_PAGE) return N57_CMD_DTC;
+  if(m->page==N57_DIAG_PAGE) return m->live_only?N57_CMD_NONE:N57_CMD_DTC;
   if(m->page==N57_SETTINGS) {
-   if(m->selected==0)m->units_cv=!m->units_cv;
+   if(m->selected==7)m->secondary=!m->secondary;
+   else if(m->selected==0)m->units_cv=!m->units_cv;
    else if(m->selected==1)return N57_CMD_LOG;
    else if(m->selected==2)return N57_CMD_EXPORT;
    else if(m->selected==3){memset(m->peak_valid,0,sizeof m->peak_valid);}
@@ -161,15 +199,20 @@ int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
   if(next>max)next=max;
   m->limits[at]=next;
  }else if(key==9 || key==10) {
-  count=m->page==N57_SETTINGS?7u:(unsigned)N57_SIGNALS;
-  m->selected=(m->selected+(key==10?1u:count-1u))%count;
+  count=m->page==N57_SETTINGS?8u:(unsigned)N57_SIGNALS;
+  do {m->selected=(m->selected+(key==10?1u:count-1u))%count;}
+  while(count==8u?!n57_setting_visible(m,m->selected):(m->available && !(m->available>>m->selected&1u)));
  } else if(m->detail && (key==11 || key==12)) {
   if(key==12){m->favorites[m->favorite_slot]=m->selected;m->favorite_slot=(m->favorite_slot+1u)%3u;}
   else m->favorite_slot=(m->favorite_slot+2u)%3u;
   m->history_count=0; m->history_head=0;
  } else if(key==13 || key==14 || key==11 || key==12) {
-  m->page=(m->page+((key==13 || key==12)?steps:(N57_PAGES-steps%N57_PAGES)))%N57_PAGES;
-  m->selected=0;m->detail=0;
+  while(steps--){
+   do {m->page=(m->page+((key==13 || key==12)?1u:N57_PAGES-1u))%N57_PAGES;}
+   while(!n57_visible(m,m->page));
+  }
+  m->selected=m->page==N57_SETTINGS && !n57_setting_visible(m,0);m->detail=0;
+  if(m->page<N57_DIAG_PAGE && m->available)while(!(m->available>>m->selected&1u))m->selected++;
  }
  return N57_CMD_NONE;
 }
@@ -194,7 +237,7 @@ unsigned n57_needed(const N57Model *m)
  if(mask&(1u<<N57_BOOST)){NEED(N57_MAP);NEED(N57_BARO);}
  if(mask&(1u<<N57_POWER)){NEED(N57_RPM);NEED(N57_TORQUE);}
 #undef NEED
- return mask&((1u<<N57_BOOST)-1u); /* derived signals are never read from the ECU */
+ return mask&m->available&((1u<<N57_BOOST)-1u); /* derived signals are never read from the ECU */
 }
 
 unsigned n57_interval(unsigned id,unsigned page)

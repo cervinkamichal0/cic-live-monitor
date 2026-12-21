@@ -20,6 +20,13 @@ int n57_request_allowed(const unsigned char *r,unsigned n,const unsigned char *p
 {
  unsigned i;
  if(!r || !p || !n || n>N57_REQUEST_BYTES || !pn || pn>16 || p[0]!=(unsigned char)(r[0]+0x40))return 0;
+ /* KWP F0: a single measurement defined for the following local read. */
+ if(n==2 && r[0]==0x21 && r[1]==0xf0)return pn==2 && p[1]==0xf0;
+ if(r[0]==0x2c && n>=3 && r[1]==0xf0){
+  if(n==3 && r[2]==4)return pn==3 && !memcmp(r+1,p+1,2);
+  return n==8 && r[2]==2 && r[3]==1 && (r[4]==1 || r[4]==2 || r[4]==4) &&
+         r[7]==1 && pn==4 && !memcmp(r+1,p+1,3);
+ }
  if(n==3 && r[0]==0x17)return pn==4 && p[1]==1 && !memcmp(r+1,p+2,2);
  if(n==3 && r[0]==0x22)return pn==3 && !memcmp(r+1,p+1,2);
  if(n==3 && r[0]==0x19 && r[1]==2)return pn==2 && p[1]==2;
@@ -33,19 +40,26 @@ int n57_request_allowed(const unsigned char *r,unsigned n,const unsigned char *p
  for(i=4;i<n;i+=4)if(r[i+2]!=1 || !r[i+3] || r[i+3]>4)return 0;
  return 1;
 }
-int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
+static int profile_parse(FILE *f,const char *text,N57Profile *p,char *error,size_t cap)
 {
- FILE *f;char line[512];unsigned fields=0,seen=0;int bad=0;
+ char line[512];unsigned fields=0,seen=0;int bad=0;
  memset(p,0,sizeof *p);if(cap)error[0]=0;
- f=fopen(path,"rb");if(!f){if(cap)snprintf(error,cap,"Perfil no disponible");return -1;}
- while(fgets(line,sizeof line,f)){
-  size_t len=strlen(line);unsigned v;char tail;
-  if(len && line[len-1]!='\n' && !feof(f)){bad=1;break;}
+ while(f ? fgets(line,sizeof line,f)!=NULL : text && *text){
+  size_t len;unsigned v;char tail;
+  if(!f){
+   len=strcspn(text,"\n");
+   if(len>=sizeof line){bad=1;break;}
+   memcpy(line,text,len);line[len]=0;text+=len+(text[len]=='\n');
+  }else{
+   len=strlen(line);
+   if(len && line[len-1]!='\n' && !feof(f)){bad=1;break;}
+  }
   line[strcspn(line,"\r\n")]=0;
   if(!*line || line[0]=='#')continue;
   if(!strcmp(line,"N57PROFILE 1") || !strcmp(line,"N57PROFILE 2") || !strcmp(line,"N57PROFILE 3")){
    if(fields){bad=1;break;}fields|=1u;p->version=(unsigned)(line[11]-'0');
   }
+  else if(!strcmp(line,"dpf 0") && !p->no_dpf)p->no_dpf=1;
   else if(sscanf(line,"target %x %c",&v,&tail)==1){if(fields&2u){bad=1;break;}p->target=v;fields|=2u;}
   else if(sscanf(line,"tester %x %c",&v,&tail)==1){if(fields&4u){bad=1;break;}p->tester=v;fields|=4u;}
   else if(sscanf(line,"verified %u %c",&v,&tail)==1){if(fields&8u){bad=1;break;}p->verified=v;fields|=8u;}
@@ -68,7 +82,8 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
    j=&p->jobs[p->job_count];strcpy(j->name,name);
    n=n57_hex(req,j->read.request,sizeof j->read.request);if(n<0){bad=1;break;}j->read.size=(unsigned)n;
    n=n57_hex(pre,j->read.prefix,sizeof j->read.prefix);if(n<0){bad=1;break;}j->read.prefix_size=(unsigned)n;
-   if(j->read.request[0]!=(p->version==3?0x2c:0x22) || !n57_request_allowed(j->read.request,j->read.size,j->read.prefix,j->read.prefix_size)){bad=1;break;}
+   if((j->read.request[0]!=0x22 && !(p->version==3 && (j->read.request[0]==0x21 ||
+      (j->read.request[0]==0x2c && j->read.request[1]==0x10)))) || !n57_request_allowed(j->read.request,j->read.size,j->read.prefix,j->read.prefix_size)){bad=1;break;}
    ++p->job_count;
   } else if(!strncmp(line,"step ",5) || !strncmp(line,"dtc ",4)){
    unsigned id=0;char req[257],pre[33];int used=0,n,is_dtc=!strncmp(line,"dtc ",4);N57Step *a;
@@ -84,7 +99,7 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
    if(!used || line[used]){bad=1;break;}
    n=n57_hex(req,a->request,sizeof a->request);if(n<0){bad=1;break;}a->size=(unsigned)n;
    n=n57_hex(pre,a->prefix,sizeof a->prefix);if(n<0){bad=1;break;}a->prefix_size=(unsigned)n;
-   if(a->request[0]!=(is_dtc?(p->version==3?0x18:0x19):0x2c) || (p->version==3 && !is_dtc) || !n57_request_allowed(a->request,a->size,a->prefix,a->prefix_size)){bad=1;break;}
+   if(a->request[0]!=(is_dtc?(p->version==3?0x18:0x19):0x2c) || (!is_dtc && ((p->version==3)!=(a->request[1]==0xf0))) || !n57_request_allowed(a->request,a->size,a->prefix,a->prefix_size)){bad=1;break;}
   } else if(!strncmp(line,"read ",5) || !strncmp(line,"value ",6) || !strncmp(line,"bit ",4)){
    N57Read *r;char req[33],pre[33];int used=0,n;
    int is_bit=!strncmp(line,"bit ",4),is_value=!strncmp(line,"value ",6) || is_bit;
@@ -114,12 +129,11 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
    }
    if(!used || line[used] || r->signal>=N57_BOOST || (seen&(1u<<r->signal)) ||
     !r->width || r->width>4 || r->offset>N57_DIAG_BYTES || r->width>N57_DIAG_BYTES-r->offset ||
-    r->offset<(p->version==3?2u:3u) || r->little>1 || r->is_signed>1 || !isfinite(r->scale) || !isfinite(r->add) || r->scale==0){bad=1;break;}
+    r->offset<r->prefix_size || r->little>1 || r->is_signed>1 || !isfinite(r->scale) || !isfinite(r->add) || r->scale==0){bad=1;break;}
    seen|=1u<<r->signal;++p->count;
   }else {bad=1;break;}
  }
- if(ferror(f))bad=1;
- fclose(f);
+ if(f && ferror(f))bad=1;
  if(p->version>=2){
   unsigned i,k;
   if((fields&384u)!=384u)bad=1;
@@ -127,6 +141,14 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
    N57Job *j=&p->jobs[i];unsigned values=0;
    for(k=0;k<p->count;k++)if(p->reads[k].job==i)++values;
    if(!values)bad=1;
+   if(p->version==3){
+    if(j->read.request[0]==0x21){
+     if(j->step_count!=2 || j->steps[0].request[2]!=4 || j->steps[1].request[2]!=2 || values!=1)bad=1;
+     for(k=0;k<p->count;k++)if(p->reads[k].job==i && (p->reads[k].offset!=2 ||
+          p->reads[k].width!=j->steps[1].request[4]))bad=1;
+    }else if(j->step_count || !memcmp(j->read.request,"\x22\xf3\x03",3))bad=1;
+    continue;
+   }
    if(!memcmp(j->read.request,"\x22\xf3\x03",3) && j->step_count!=2)bad=1;
    if(j->step_count && (j->step_count!=2 || j->steps[0].request[1]!=3 || j->steps[1].request[1]!=1 ||
       memcmp(j->read.request,"\x22\xf3\x03",3)))bad=1;
@@ -138,6 +160,16 @@ int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
   memset(p,0,sizeof *p);if(cap)snprintf(error,cap,"Perfil invalido o sin evidencia/identidad");return -1;
  }
  return 0;
+}
+int n57_profile_builtin(const char *text,N57Profile *p)
+{
+ return profile_parse(NULL,text,p,NULL,0);
+}
+int n57_profile_load(const char *path,N57Profile *p,char *error,size_t cap)
+{
+ FILE *f=fopen(path,"rb");int rc;
+ if(!f){memset(p,0,sizeof *p);if(cap)snprintf(error,cap,"Perfil no disponible");return -1;}
+ rc=profile_parse(f,NULL,p,error,cap);fclose(f);return rc;
 }
 int n57_decode(const N57Read *r,const unsigned char *bytes,unsigned size,double *value)
 {
