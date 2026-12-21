@@ -13,7 +13,7 @@ Runs as a [CFW](https://github.com/josemalm32/cic-plugin-framework) app on BMW E
 - **85 built-in engine profiles** for E and F series: diesel N47, N57, M57, B37/B47 and petrol N54, N55,
   N20, N63, S55, S63 and more. The ECU is identified automatically and the matching profile is loaded.
 - **Four Driving layouts**: analogue gauges, digital with shift lights, level bars and a minimal view.
-- **30 FPS** overlay with gliding needles.
+- **Lean rendering**: only what changes is redrawn, needles glide between samples.
 - **Diesel and petrol pages**: DPF soot, ash and regeneration on diesels; ignition advance, lambda,
   throttle, wastegate and low-pressure fuel on petrol engines.
 - **Charts** of any three signals over five minutes.

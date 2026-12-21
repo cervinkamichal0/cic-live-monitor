@@ -2,7 +2,7 @@
 
 Versions follow `N57_VERSION` in `include/n57/core.h`.
 
-## 0.5.0 - Racing look, layouts, petrol engines, 30 FPS
+## 0.5.0 - Racing look, layouts, petrol engines, faster rendering
 
 **Look**
 - Full-screen data: no header. ECU identity lives on the Diagnostics page; a status bar appears above the
@@ -14,7 +14,7 @@ Versions follow `N57_VERSION` in `include/n57/core.h`.
 - RPM shift lights: 24 segments filling green, yellow and red.
 
 **Performance**
-- 30 FPS: LVGL refresh every 33 ms (SDK default 66 ms), widgets updated at the same rate.
+- LVGL refresh period 33 ms instead of the SDK default 66 ms; widgets updated at the same rate.
 - LVGL direct mode: drawing goes straight into the presented frame, no intermediate buffer or copy.
 - Flat fills instead of gradients; static LVGL built with `-O2` for SH4.
 - Gauge needles glide between samples and repaint only their own area; gliding switches off while the

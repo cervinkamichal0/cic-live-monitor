@@ -113,7 +113,8 @@ before the next job. A DTC read is exclusive: no other job runs while it is acti
 
 `n57-render` owns one LVGL display the size of the CIC overlay (1280x480 or 800x480).
 
-- **30 FPS**: the LVGL refresh timer runs every 33 ms and widgets are updated at the same rate.
+- **Refresh period**: the LVGL refresh timer runs every 33 ms (at most 30 frames per second) and widgets
+  are updated at the same rate. The frame rate reached on the CIC is in the `perf:` log line.
 - **Direct mode**: LVGL draws straight into the frame that is presented, so there is no intermediate draw
   buffer and no copy. Only the bounding box of what changed is sent with `present_rect`.
 - **Partial repaint**: pages are rebuilt only when their content changes (page, layout, units, language,

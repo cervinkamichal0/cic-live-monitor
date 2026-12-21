@@ -53,7 +53,7 @@ behaviour in the vehicle.
 
 ## Targets, not guarantees
 
-30 FPS drawing (needles eased between samples), fast signals up to 10 Hz, temperatures at 1 Hz, DPF every 5 s. Neither the build nor an
+Refresh period 33 ms (at most 30 FPS; the real rate is in the `perf:` log), fast signals up to 10 Hz, temperatures at 1 Hz, DPF every 5 s. Neither the build nor an
 emulator guarantees them. The first car check is done parked; driving checks need a passenger.
 
 ## Car checklist
