@@ -1,6 +1,6 @@
 {
   "cfw": {
-    "revision": "398716ad55f15853eb969bdb519d87f3d4176abf",
+    "revision": "4883db6a872357f752eb163ccb155bed79200279",
     "framework_abi": 4,
     "module_abi": 1,
     "gfx_abi": 1
@@ -15,7 +15,7 @@
     "soname": "libcicfw-lvgl8.so.1",
     "contract": "cfw-lvgl8-1:12c1f084590d0b208f48801f9ced98567598507473821fcda4e1e4666bbc5582",
     "provider": "Static LVGL in n57-render; CFW SDK headers",
-    "headers_sha256": "80d64e4eff1ab292d82e59bea951189d264cef99c371c1ebb9462178187d89ed",
+    "headers_sha256": "f37207bd60ace33b2f94c4b27a76b2c396a92e3933ab027d90e55d70f255e6bd",
     "upstream": "74d0a816a440eea53e030c4f1af842a94f7ce3d3",
     "source_sha256": "65d19e56f74cb34eb6e9e2e37ff2783d1951300ca9cdbcb111eb91b4023c6ca9"
   }
