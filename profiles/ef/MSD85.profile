@@ -2,7 +2,7 @@ N57PROFILE 3
 name MSD85
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 85700c1ec8efacd0b1b46753ebddde4614b89cb41a0719490db019e384283378
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

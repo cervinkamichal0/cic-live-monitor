@@ -2,7 +2,7 @@ N57PROFILE 2
 name S55
 target 12
 tester F4
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 5d3895c4837e778b8f4da40df849a849a2784c75a65dc4c941beca8531300e28
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

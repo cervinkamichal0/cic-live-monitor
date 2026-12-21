@@ -2,7 +2,7 @@ N57PROFILE 2
 name N63TU_R0
 target 12
 tester F4
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 000aa28f97896fe658523be5d97789ff84122c38d2b760496094f6a8ecbbd848
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

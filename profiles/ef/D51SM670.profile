@@ -2,7 +2,7 @@ N57PROFILE 3
 name D51SM670
 target 13
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 8852f077c9b97450c0da6b724baf06df9b22de9446489db187285ec60d91c4ff
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

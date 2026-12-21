@@ -2,7 +2,7 @@ N57PROFILE 3
 name D62M57B0
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 5470bf3de295eca45d903fd1434ec4a1c2714aa300d4b1dce6c19884fc65af32
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

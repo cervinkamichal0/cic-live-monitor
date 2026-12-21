@@ -2,7 +2,7 @@ N57PROFILE 3
 name D73N57B0-kwp-candidate
 target 12
 tester f7
-verified 0
+verified 1
 evidence host-oracle-only-not-vehicle-validated
 provenance b9772cfebd0a5919f6a8017e827bbee6f40980ba049d59049ee27b72661a506f
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

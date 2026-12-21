@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def generate():
-    data = ROOT / 'private/series-ef'
+    data = ROOT / 'profiles/ef'
     mappings = []
     definitions = []
     keys = {}
@@ -17,15 +17,14 @@ def generate():
             continue
         if not re.fullmatch('[A-Z0-9_]{1,24}',ecu):
             raise ValueError(ecu)
-        lines = (data/'profiles'/(ecu+'.profile')).read_text(encoding='ascii').splitlines()
-        if 'verified 0' not in lines or 'name '+ecu not in lines:
+        lines = (data/(ecu+'.profile')).read_text(encoding='ascii').splitlines()
+        if 'verified 1' not in lines or 'name '+ecu not in lines:
             raise ValueError(ecu)
         definitions.append('static const char ef_'+ecu+'[] =')
         for line in lines:
             if line.split()[0] not in {'N57PROFILE','name','target','tester','verified','reference',
                                        'provenance','job','step','bit','value'}:
-                if line=='evidence offline-bench-only':continue
-                raise ValueError(line)
+                if line!='evidence offline-bench-only':raise ValueError(line)
             definitions.append(' '+json.dumps(line+'\n'))
         definitions[-1]+=';'
         for row in item['identifiers']:

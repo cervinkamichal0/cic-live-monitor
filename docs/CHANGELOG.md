@@ -1,5 +1,7 @@
 # Changelog
 
+Published profiles use `verified 1`. Built-ins require a matching ECU selector. External telemetry overrides still require the exact identity. The v1 identification probe has no telemetry jobs. Vehicle validation remains pending.
+
 Versions are those of `N57_VERSION` in `include/n57/core.h`. An entry describes code changes, not car
 validation: see [validation](validation.md).
 

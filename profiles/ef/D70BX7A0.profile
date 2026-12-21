@@ -2,7 +2,7 @@ N57PROFILE 2
 name D70BX7A0
 target 12
 tester F4
-verified 0
+verified 1
 evidence offline-bench-only
 provenance b2f5f451f004ae17a8a4e0d388651e43ad0d1f90216b1455707ebe35b9186ea7
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

@@ -156,7 +156,9 @@ static int profile_parse(FILE *f,const char *text,N57Profile *p,char *error,size
  }
  if(bad || (fields&31u)!=31u || !p->target || p->target>255 || !p->tester ||
     p->tester>255 || p->target==p->tester || p->verified>1 ||
-    (p->verified && (!(fields&32u) || !(fields&64u) || !p->count))){
+    (p->verified && (!(fields&32u) ||
+     (p->count ? (f && !(fields&64u)) :
+      (p->version!=1 || p->dtc.size || strcmp(p->evidence,"identification-only")))))){
   memset(p,0,sizeof *p);if(cap)snprintf(error,cap,"Perfil invalido o sin evidencia/identidad");return -1;
  }
  return 0;

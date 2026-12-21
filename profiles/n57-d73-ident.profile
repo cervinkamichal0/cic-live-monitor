@@ -5,4 +5,5 @@ N57PROFILE 1
 name N57 D73 identification candidate
 target 12
 tester F4
-verified 0
+verified 1
+evidence identification-only

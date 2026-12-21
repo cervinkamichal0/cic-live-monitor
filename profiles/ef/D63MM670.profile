@@ -2,7 +2,7 @@ N57PROFILE 3
 name D63MM670
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 5c9b69bd3f504cee2c14f31ee9318b3314dc16616ad20a7b418f5ffb25613561
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

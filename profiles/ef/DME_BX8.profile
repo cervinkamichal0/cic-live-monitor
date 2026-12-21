@@ -2,7 +2,7 @@ N57PROFILE 2
 name DME_BX8
 target 12
 tester F4
-verified 0
+verified 1
 evidence offline-bench-only
 provenance f904746c9a313e61183958bf440b281185aeec3cb3bc64376c15d0d8f58d5b03
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

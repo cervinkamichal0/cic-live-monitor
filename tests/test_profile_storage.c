@@ -7,6 +7,9 @@ static void put(const char *s){FILE *f=fopen("out/host/test.profile","wb");asser
 int main(void){
  N57Profile p;char err[96];N57Read r;double value;N57Model m,n;N57Log log;
  unsigned char bytes[]={0x62,0x12,0x34,0x2e,0xe0};unsigned i;
+ assert(n57_profile_load("profiles/n57-d73-ident.profile",&p,err,sizeof err)==0);
+ assert(p.verified && !p.count && !p.dtc.size);
+ assert(n57_profile_load("profiles/candidates/dde.profile",&p,err,sizeof err)<0);
  put("N57PROFILE 1\nname fixture\ntarget 12\ntester f4\nverified 1\nevidence synthetic-test-only\nidentity 62f150010203\nread 0 221234 621234 3 2 0 0 0.25 0\n");
  assert(n57_profile_load("out/host/test.profile",&p,err,sizeof err)==0);
  assert(p.count==1 && p.reads[0].signal==N57_RPM);

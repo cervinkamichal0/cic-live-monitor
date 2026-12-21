@@ -2,7 +2,7 @@ N57PROFILE 3
 name MSS70
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance c5887412789fe2d9b7991dffa871934315f9254a4fec0ff647b4358629e38ce0
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

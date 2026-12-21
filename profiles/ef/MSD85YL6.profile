@@ -2,7 +2,7 @@ N57PROFILE 2
 name MSD85YL6
 target 12
 tester F4
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 0f361100f28ed3a8f2d7e4cb7d04f460c7d403c99ad947c81ffe0fab802368e7
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

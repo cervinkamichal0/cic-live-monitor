@@ -58,7 +58,7 @@ int main(void)
    e=engine_lookup(&r,def->address);assert(e && !strcmp(e->name,def->name));
    engine_ident_profile(&p,def->address,def->kwp);
    assert(engine_select(&p,&r,e,"out/host","out/host"));
-   assert(p.count && !p.verified && !strcmp(p.name,def->name));
+   assert(p.count && p.verified && !p.match_size && !p.dtc.size && !strcmp(p.name,def->name));
    assert(engine_signals(&p,e));
    if(!e->diesel)assert(!(engine_signals(&p,e)&N57_FILTER_MASK));
    for(j=0;j<i;j++)if(!strcmp(engines[j].name,e->name))break;

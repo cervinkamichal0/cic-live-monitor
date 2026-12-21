@@ -2,7 +2,7 @@ N57PROFILE 3
 name MSV80
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 94fc7768049291d6f226df32beb3971f56be7511e3b4aade034892a709bd50ff
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

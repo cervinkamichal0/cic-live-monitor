@@ -2,7 +2,7 @@ N57PROFILE 3
 name MEVD17KW
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 7e15e1ec2f44551fc88bf6ddeed3a07c94d7b1bae74812c7187ca94e1892139b
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

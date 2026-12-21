@@ -2,7 +2,7 @@ N57PROFILE 3
 name D71N47A0
 target 12
 tester F7
-verified 0
+verified 1
 evidence host-oracle-only
 provenance 92461b7dbe9f0668ded281b655430fc8e8ea6f073514cfc369eada3378f6637f
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

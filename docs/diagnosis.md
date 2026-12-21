@@ -73,7 +73,7 @@ dtc 1802FFFF 5802
 
 Older versions still load: v1 (single `22 <did>` reads) and v2 (provenance with SHA-256 of the PRG,
 EdiabasLib revision, F303 dynamic definitions with `step` lines). The profile in `profiles/` is a
-static v1 identification candidate with `verified 0`; it is not telemetry.
+static v1 identification candidate with `verified 1` and `evidence identification-only`; it is not telemetry.
 
 The built-in catalog in `profiles/ef.inc` matches the ECU address, protocol and BMW
 identifier before selecting live-data jobs. KWP uses the diagnostic index and variant,

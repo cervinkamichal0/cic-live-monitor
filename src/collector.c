@@ -211,8 +211,8 @@ int main(int argc,char **argv)
      if(access("/fs/usb0",W_OK)==0)r=n57_log_export(logdir,"/fs/usb0");
      else if(access("/fs/usb1",W_OK)==0)r=n57_log_export(logdir,"/fs/usb1");
      strcpy(status,r?"No se pudieron exportar registros":"Registros exportados a USB / N57_EXPORT");
-    }else if(arg){read_freeze(&diag,&m,&profile,arg,!m.demo && n57_dtc_allowed(probe_only,valid_profile && profile.verified,ready));dtc_generation=id;cursor=N57_BOOST+3;
-    }else {cursor=N57_BOOST+3;read_dtc(&diag,&m,probe_only,(int)(valid_profile && profile.verified),(int)ready,&profile);dtc_generation=id;}
+    }else if(arg){read_freeze(&diag,&m,&profile,arg,!m.demo && n57_dtc_allowed(probe_only,valid_profile && profile.verified && profile.match_size && profile.dtc.size,ready));dtc_generation=id;cursor=N57_BOOST+3;
+    }else {cursor=N57_BOOST+3;read_dtc(&diag,&m,probe_only,(int)(valid_profile && profile.verified && profile.match_size && profile.dtc.size),(int)ready,&profile);dtc_generation=id;}
    }
    snprintf(packet,sizeof packet,"N57/1 A %lu",(unsigned long)id);n57_ipc_send(fd,ui,packet);
   }

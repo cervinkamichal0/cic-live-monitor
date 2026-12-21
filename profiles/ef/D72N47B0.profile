@@ -2,7 +2,7 @@ N57PROFILE 3
 name D72N47B0
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 441f51e0467ffd9b57f2200f44203683848ca03293c944633bfe4eb9bcd5a03a
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

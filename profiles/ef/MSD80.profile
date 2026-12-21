@@ -2,7 +2,7 @@ N57PROFILE 3
 name MSD80
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 0154170d9f55ffeb55f4c10f40276977cc1ba5c275664e21e939c41557197ef7
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

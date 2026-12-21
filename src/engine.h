@@ -40,7 +40,7 @@ static void engine_ident_profile(N57Profile *p,unsigned address,int kwp)
 
 static int engine_matches(const N57Profile *p,const N57Response *r)
 {
- return p->verified && p->match_size==r->size && !memcmp(p->match,r->bytes,r->size);
+ return p->verified && p->match_size && p->match_size==r->size && !memcmp(p->match,r->bytes,r->size);
 }
 
 static int engine_select(N57Profile *p,const N57Response *r,const EngineDef *e,

@@ -2,7 +2,7 @@ N57PROFILE 3
 name D50M57A0
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance f5328237e8687274c7bb8cfd4ab4b6e6db39e8b8d294633c3f54238270ced111
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

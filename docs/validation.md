@@ -1,5 +1,7 @@
 # Validation status
 
+Published profiles use `verified 1`. Built-ins require a matching ECU selector. External telemetry overrides still require the exact identity. The v1 identification probe has no telemetry jobs. Vehicle validation remains pending.
+
 
 ## 0.4.0 profile coverage
 

@@ -2,7 +2,7 @@ N57PROFILE 3
 name MS_S65_2
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance 23fc781e2f1f5d225ab4f459aeef8a3a0ae91eec050b15655adb82c90a4a72b3
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48

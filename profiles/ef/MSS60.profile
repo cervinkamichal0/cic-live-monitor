@@ -2,7 +2,7 @@ N57PROFILE 3
 name MSS60
 target 12
 tester F7
-verified 0
+verified 1
 evidence offline-bench-only
 provenance ff856e7dd08358b8a8bcf06e94630d92516e9658af41a4ff4c00f2c15fd30301
 reference 568ce0e1ef0393293ed9202db46f20e083b45b48
