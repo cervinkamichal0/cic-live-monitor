@@ -23,7 +23,7 @@ class CoreTests(unittest.TestCase):
 
     def test_control(self):
         exe=ROOT/'out/host/test_control.exe';exe.parent.mkdir(parents=True,exist_ok=True)
-        subprocess.run(['gcc','-std=c89','-pedantic','-Wall','-Wextra','-Werror','-Iinclude',
+        subprocess.run(['gcc','-std=c99','-pedantic','-Wall','-Wextra','-Werror','-Iinclude',
                         'tests/test_control.c','src/control.c','-o',str(exe)],cwd=ROOT,check=True)
         subprocess.run([str(exe)],cwd=ROOT,check=True)
 
@@ -61,7 +61,7 @@ class CoreTests(unittest.TestCase):
         out = ROOT / 'out/host'
         out.mkdir(parents=True, exist_ok=True)
         exe = out / ('test_core.exe' if os.name == 'nt' else 'test_core')
-        subprocess.run(['gcc', '-std=c89', '-pedantic', '-Wall', '-Wextra', '-Werror',
+        subprocess.run(['gcc', '-std=c99', '-pedantic', '-Wall', '-Wextra', '-Werror',
                         '-Iinclude', 'tests/test_core.c', 'src/core.c', '-lm', '-o', str(exe)],
                        cwd=ROOT, check=True)
         subprocess.run([str(exe)], cwd=ROOT, check=True)

@@ -6,18 +6,18 @@
 #include <string.h>
 static unsigned char *pixels;static unsigned width,height,presents;
 static void flush(lv_disp_drv_t *d,const lv_area_t *a,lv_color_t *c){
- int y;unsigned row=(unsigned)(a->x2-a->x1+1);
- assert(a->x1>=0 && a->y1>=0 && a->x2<(int)width && a->y2<(int)height);
- for(y=a->y1;y<=a->y2;y++)memcpy(pixels+((unsigned)y*width+(unsigned)a->x1)*4,
-   c+(y-a->y1)*row,row*4);
+ /* Direct mode, as in the renderer: LVGL drew into pixels already. */
+ assert(a->x1>=0 && a->y1>=0 && a->x2<(int)width && a->y2<(int)height && (unsigned char *)c==pixels);
  ++presents;lv_disp_flush_ready(d);
 }
+static void opaque(void){unsigned i;for(i=0;i<width*height;i++)assert(pixels[i*4+3]==0xff);}
 static int has_text(lv_obj_t *o,const char *wanted){
  unsigned i;if(lv_obj_check_type(o,&lv_label_class) && !strcmp(lv_label_get_text(o),wanted))return 1;
  for(i=0;i<lv_obj_get_child_cnt(o);i++)if(has_text(lv_obj_get_child(o,(int)i),wanted))return 1;
  return 0;
 }
 static void image(const char *path){
+ opaque();
  FILE *f=fopen(path,"wb");unsigned i;assert(f);fprintf(f,"P6\n%u %u\n255\n",width,height);
  for(i=0;i<width*height;i++){unsigned char rgb[3]={pixels[i*4+2],pixels[i*4+1],pixels[i*4]};assert(fwrite(rgb,1,3,f)==3);}
  assert(!fclose(f));
@@ -28,15 +28,15 @@ int main(int argc,char **argv){
  static const char *names[]={"drive","engine","dpf","charts","diagnosis","settings"};
  assert(!strcmp(cicfw_lvgl_contract(),CICFW_LVGL_CONTRACT));
  width=argc>1?(unsigned)atoi(argv[1]):1280;height=480;
- pixels=calloc(width*height,4);draw=malloc(width*32*sizeof *draw);assert(pixels && draw);
- lv_init();lv_disp_draw_buf_init(&buffer,draw,NULL,width*32);
+ pixels=calloc(width*height,4);draw=(lv_color_t *)pixels;assert(pixels);
+ lv_init();lv_disp_draw_buf_init(&buffer,draw,NULL,width*height);
  lv_disp_drv_init(&drv);drv.hor_res=(lv_coord_t)width;drv.ver_res=(lv_coord_t)height;
- drv.flush_cb=flush;drv.draw_buf=&buffer;display=lv_disp_drv_register(&drv);assert(display);
+ drv.flush_cb=flush;drv.draw_buf=&buffer;drv.direct_mode=1;display=lv_disp_drv_register(&drv);assert(display);
  assert(n57_ui_init(&ui,(int)width,(int)height)==0);
  n57_init(&m,1);strcpy(m.identity,"DDE / D73N57B0 N57");for(i=0;i<150;i++){n57_demo(&m,i*1000u);n57_tick(&m,i*1000u);}
  for(page=0;page<N57_PAGES;page++){
   m.page=page;n57_ui_update(&ui,&m,149000);lv_refr_now(display);
-  assert(has_text(ui.screen,"DEMO"));assert(presents);
+  assert(!strncmp(lv_label_get_text(ui.status),"DEMO",4) && lv_obj_has_flag(ui.status,LV_OBJ_FLAG_HIDDEN)==(page!=N57_DIAG_PAGE));assert(presents);
   if(page==N57_DRIVE)assert(lv_obj_get_style_text_font(ui.values[N57_RPM],0)==&lv_font_montserrat_48);
   if(page==N57_CHARTS){
    unsigned x,y,series_pixels=0;
@@ -57,7 +57,27 @@ int main(int argc,char **argv){
   }
   snprintf(name,sizeof name,"out/preview/%s-%u.ppm",names[page],width);image(name);
  }
- m.page=N57_DIAG_PAGE;m.dtc_count=3;
+ {/* Driving presentations */
+  static const char *lname[]={"gauges","digital","bars","minimal"};unsigned l;
+  m.page=N57_DRIVE;
+  for(l=0;l<N57_LAYOUTS;l++){
+   m.layout=l;n57_ui_update(&ui,&m,149000);lv_refr_now(display);
+   assert(ui.values[N57_RPM] && ui.values[N57_BOOST] && ui.values[N57_POWER]);
+   assert(l==0?ui.gauge[0]!=NULL:ui.seg_count>0);
+   snprintf(name,sizeof name,"out/preview/drive-%s-%u.ppm",lname[l],width);image(name);
+  }
+  m.layout=0;assert(n57_key(&m,10,1,1)==N57_CMD_NONE && m.layout==1 && m.page==N57_DRIVE);
+  n57_key(&m,9,1,1);n57_key(&m,9,1,1);assert(m.layout==3);m.layout=0;
+ }
+ {/* Petrol: the DPF slot becomes the petrol page */
+  N57Model g;n57_init(&g,1);strcpy(g.identity,"DME / MSD80 N53/N54");
+  for(i=0;i<20;i++){n57_demo(&g,i*1000u);n57_tick(&g,i*1000u);}
+  n57_available(&g,N57_RANGE(N57_RPM,N57_RAIL_TARGET)|N57_BIT(N57_IAT)|N57_BIT(N57_MAF)|N57_PETROL_MASK);
+  g.page=N57_DPF;assert(n57_visible(&g,N57_DPF));n57_ui_update(&ui,&g,19000);lv_refr_now(display);
+  assert(has_text(ui.screen,"PETROL") && has_text(ui.screen,"LAMBDA BANK 1") && ui.values[N57_WASTEGATE]);
+  snprintf(name,sizeof name,"out/preview/petrol-page-%u.ppm",width);image(name);
+ }
+ m.page=N57_DIAG_PAGE;m.dtc_count=3;strcpy(m.status,"ECU identificada / valores de solo lectura");
  strcpy(m.dtc[0],"4A5E Ausente guardado Calentador cilindro 2");
  strcpy(m.dtc[1],"4A5F Presente guardado Centralita de precalentamiento");
  strcpy(m.dtc[2],"40E9 Ausente guardado EGR - control de posicion");
@@ -105,6 +125,6 @@ int main(int argc,char **argv){
  assert(ui.values[N57_IAT] && !ui.values[N57_CORR6]);
  m.page=N57_CHARTS;n57_available(&m,N57_BIT(N57_RPM));
  n57_ui_update(&ui,&m,0);assert(ui.series[0] && !ui.series[1] && !ui.series[2]);
- n57_ui_finish(&ui);lv_disp_remove(display);free(draw);free(pixels);
+ n57_ui_finish(&ui);lv_disp_remove(display);free(pixels);
  puts("ui: real LVGL, six views, demo label, current/stale data, bounds OK");return 0;
 }

@@ -7,7 +7,7 @@ int main(int argc,char **argv)
 {
  static N57Profile p;
  char error[128];
- unsigned id,raw,i,k,seen=0,passed=0,total=0;
+ unsigned id,raw,i,k,passed=0,total=0;unsigned long long seen=0;
  double expected;
  if(argc!=2 || n57_profile_load(argv[1],&p,error,sizeof error) || !p.count || p.verified || p.match_size)return 2;
  while(scanf("%u %u %lf",&id,&raw,&expected)==3){
@@ -26,10 +26,10 @@ int main(int argc,char **argv)
   }else{
    if(fabs(actual-expected)>1e-4+1e-5*fabs(expected))return 5;
    passed++;
-   seen|=1u<<id;
+   seen|=1ull<<id;
   }
   total++;
  }
- printf("%u %u %u\n",total,passed,seen);
+ printf("%u %u %llu\n",total,passed,seen);
  return 0;
 }

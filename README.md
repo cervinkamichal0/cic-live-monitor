@@ -1,54 +1,110 @@
 # BMW CIC Live Monitor
 
-The USB ZIP contains 90 separate `.profile` files in `plugins/n57-monitor/`. The 85 E/F definitions are also embedded. The extra D71N47A0 and MSV70 variants use a `candidate-` prefix to prevent filename collisions. External telemetry overrides still require an exact identity match.
+**Live engine data on the original BMW CIC HIGH screen.** RPM, boost, power, temperatures, rail
+pressure, DPF state, ignition and lambda, read straight from the engine ECU and shown full screen,
+driven with the iDrive controller. No cable, no laptop, no adapter.
 
-Live engine data on the original BMW CIC HIGH display. The plugin runs inside
-[CFW](https://github.com/josemalm32/cic-plugin-framework) and uses the iDrive controller.
+Runs as a [CFW](https://github.com/josemalm32/cic-plugin-framework) app on BMW E and F series cars with CIC HIGH.
 
-![BMW CIC Live Monitor driving view](docs/images/drive-1280.png)
+![Driving page, gauges layout](docs/images/drive-gauges.png)
 
-## Engine profiles
+## Highlights
 
-The monitor automatically selects from **85 built-in profiles** for BMW E and F series.
-The ECU determines which gauges, pages and alerts appear. The DPF page is available
-on diesel profiles with particulate filter data.
+- **85 built-in engine profiles** for E and F series: diesel N47, N57, M57, B37/B47 and petrol N54, N55,
+  N20, N63, S55, S63 and more. The ECU is identified automatically and the matching profile is loaded.
+- **Four Driving layouts**: analogue gauges, digital with shift lights, level bars and a minimal view.
+- **30 FPS** overlay with gliding needles.
+- **Diesel and petrol pages**: DPF soot, ash and regeneration on diesels; ignition advance, lambda,
+  throttle, wastegate and low-pressure fuel on petrol engines.
+- **Charts** of any three signals over five minutes.
+- **Fault codes** of the engine ECU with readable descriptions.
+- **Personal alerts** for coolant, oil and boost, session peaks, CSV logging with export to USB.
+- **Read-only by design**: the monitor never writes, codes or clears anything in the car.
+- English and Spanish, following the CIC language.
 
-Browse the [85 individual E/F profiles](profiles/ef), [ECU inventory](profiles/ef/inventario.csv) and [signal coverage](profiles/ef/coverage.json). These are offline candidates, not vehicle-validated readings. The build uses [ef.inc](profiles/ef.inc). The [four extra variants](profiles/candidates) are for bench comparison only and are not loaded automatically. The [D73N57B0 override](profiles/candidates/dde.profile) includes the complete captured KWP 1A80 identification response and requires an exact ECU match. All published profiles use `verified 1` as a configuration flag. This flag does not certify vehicle testing.
+## Driving layouts
 
-| Petrol | Diesel |
+Move the controller up or down on the Driving page to switch layouts. The choice is remembered.
+
+| Gauges | Digital |
 | --- | --- |
-| ![Petrol engine page](docs/images/petrol-1280.png) | ![Diesel engine page](docs/images/engine-1280.png) |
-| **Charts** | **DPF regeneration** |
-| ![Five-minute history](docs/images/charts-1280.png) | ![Active regeneration](docs/images/dpf-active-1280.png) |
-| **Diagnostics** | **Settings** |
-| ![Engine ECU](docs/images/diagnosis-1280.png) | ![Monitor settings](docs/images/settings-1280.png) |
+| ![Gauges layout](docs/images/drive-gauges.png) | ![Digital layout with shift lights](docs/images/drive-digital.png) |
+| **Bars** | **Minimal** |
+| ![Bars layout](docs/images/drive-bars.png) | ![Minimal layout](docs/images/drive-minimal.png) |
+
+The shift lights fill green, yellow and red with engine speed. The RPM scale follows the engine: diesel
+or petrol.
+
+## Pages
+
+| Engine (diesel) | Engine (petrol) |
+| --- | --- |
+| ![Diesel engine page](docs/images/engine.png) | ![Petrol engine page](docs/images/petrol-engine.png) |
+| **DPF** | **Petrol** |
+| ![DPF regeneration](docs/images/dpf.png) | ![Ignition, lambda, throttle, wastegate and fuel pressure](docs/images/petrol.png) |
+| **Charts** | **Fault codes** |
+| ![Five-minute history](docs/images/charts.png) | ![Engine fault codes](docs/images/faults.png) |
+| **Settings** | **800 x 480 screens** |
+| ![Monitor settings](docs/images/settings.png) | ![Gauges on an 800 x 480 CIC](docs/images/drive-gauges-800.png) |
+
+Only the pages and values the ECU provides are shown. Diesel engines get the **DPF** page, petrol
+engines the **Petrol** page in the same place. The whole screen is used for data: the ECU identity and
+connection status live on the **Diagnostics** page, and a short status bar appears above the tabs only
+for alerts.
+
+## Engine coverage
+
+| Family | ECUs | Values |
+| --- | --- | --- |
+| N57 diesel | D73N57 A0 to E0 | 24 to 26: boost, rail, injection, cylinder corrections, full DPF |
+| N47 / B37 / B47 diesel | D70 to D75 | 24, full DPF |
+| M57 / M47 diesel | DDE 5, DDE 6 | 9 to 17 |
+| N54 / N53 petrol | MSD80, MSD81 | 16, incl. ignition, lambda per bank, wastegate, low-pressure fuel |
+| N54 / N55 F series | MSD87, N55 | 11 to 12 |
+| N20 / N13 / N63 / S55 / S63 | MEVD17, N63TU, S55, S63TU, MSD85 | 9 to 11 |
+| N52 / N51 / N46 / N45 / S65 | MSV70/80/90, ME17, MEV17, MSS70 | 10 to 12 |
+
+The full list is in the [ECU inventory](profiles/ef/inventario.csv) and the
+[signal coverage](profiles/ef/coverage.json). Each [profile](profiles/ef) is a readable text file:
+jobs, byte positions and scales. A profile placed in the app's data folder overrides the built-in one
+for an exact ECU identity.
 
 ## Installation
 
-1. Install CFW with framework ABI 4 on CIC HIGH.
-2. Extract the plugin ZIP to the root of the CFW USB drive, keeping the `plugins/n57-monitor/` folder.
-3. On the CIC, open **Settings > CFW > Install and manage apps** and install **BMW CIC Live Monitor**.
+1. Install CFW (framework ABI 4) on the CIC HIGH.
+2. Extract the plugin ZIP to the root of the CFW USB stick, keeping the `plugins/n57-monitor/` folder.
+3. Insert the stick with the CIC running and open **Settings > CFW > Install and manage apps**.
+   Install **BMW CIC Live Monitor**.
 4. Open **Vehicle information > BMW CIC Live Monitor**.
 
-## Using iDrive
+## iDrive controls
 
 | Action | Control |
 | --- | --- |
-| Change pages | Move left or right |
-| Browse signals | Move up or down |
-| Open signal details | Press the controller |
-| Choose a chart slot and assign a signal | Move left to select a slot, then right to assign |
-| Select the other ECU on a dual-controller engine | Press the ECU row in Settings |
-| Close a detail or exit | Press Back |
+| Change page | Move left or right, or turn |
+| Change the Driving layout | Move up or down on the Driving page |
+| Browse values | Move up or down on the other pages |
+| Open a value in detail (peak, source) | Press |
+| Assign a value to a chart slot | In detail: left picks the slot, right assigns |
+| Close a detail or exit | Back |
 
-Settings include power units, temperature and boost alerts, session peaks, CSV logging
-and USB export. The interface follows the CIC language and supports English and Spanish.
+**Settings**: power in kW or PS, CSV logging, export logs to USB, reset session peaks, personal coolant,
+oil and boost alerts, primary or secondary ECU on dual-controller engines, Driving layout.
 
-## Build and development
+## How it works
 
-- [Build the SH4 plugin and generate screenshots](docs/building.md)
-- [Engine profiles and diagnostic transport](docs/diagnosis.md)
-- [Architecture](docs/architecture.md)
+<p align="center"><img src="docs/images/moip-route.svg" width="90%" alt="Route from the monitor through the CIC diagnosis service to the engine ECU"></p>
+
+The monitor uses the CIC's own diagnosis service to talk to the engine ECU over the car's buses, the
+same route the CIC uses for its built-in vehicle checks. It reads only the values on screen, so the
+visible page refreshes as fast as the ECU answers. Rendering runs in its own process with LVGL and
+presents frames through the CFW graphics layer.
+
+More detail:
+
+- [Architecture](docs/architecture.md): processes, IPC, data model, rendering
+- [Diagnosis and profiles](docs/diagnosis.md): route, jobs, profile format, generating profiles
+- [Building and packaging](docs/building.md)
 - [Changelog](docs/CHANGELOG.md)
 
 ## License

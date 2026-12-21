@@ -21,23 +21,24 @@
 
 int n57_settings_load(const char *path,N57Model *m)
 {
- FILE *f=fopen(path,"rb");unsigned version,cv,a,b,c;char extra;double x=0,y=0,z=0;
+ FILE *f=fopen(path,"rb");unsigned version,cv,a,b,c,layout=0;char extra;double x=0,y=0,z=0;
  if(!f)return -1;
  if(fscanf(f,"N57SETTINGS %u\nunits_cv %u\nfavorites %u %u %u",&version,&cv,&a,&b,&c)!=5 ||
-    (version!=1 && version!=2) || cv>1 || a>=N57_SIGNALS || b>=N57_SIGNALS || c>=N57_SIGNALS){fclose(f);return -1;}
- if(version==2 && (fscanf(f,"\nlimits %lf %lf %lf",&x,&y,&z)!=3 ||
+    (version<1 || version>3) || cv>1 || a>=N57_SIGNALS || b>=N57_SIGNALS || c>=N57_SIGNALS){fclose(f);return -1;}
+ if(version>=2 && (fscanf(f,"\nlimits %lf %lf %lf",&x,&y,&z)!=3 ||
     x!=x || y!=y || z!=z || x<0 || x>180 || y<0 || y>180 || z<0 || z>4)){fclose(f);return -1;}
+ if(version==3 && (fscanf(f,"\nlayout %u",&layout)!=1 || layout>=N57_LAYOUTS)){fclose(f);return -1;}
  if(fscanf(f," %c",&extra)==1){fclose(f);return -1;}
  fclose(f);m->units_cv=cv;m->favorites[0]=a;m->favorites[1]=b;m->favorites[2]=c;
- m->limits[0]=x;m->limits[1]=y;m->limits[2]=z;return 0;
+ m->limits[0]=x;m->limits[1]=y;m->limits[2]=z;m->layout=layout;return 0;
 }
 int n57_settings_save(const char *path,const N57Model *m)
 {
  char tmp[400];FILE *f;int ok;
  if(strlen(path)>sizeof tmp-5)return -1;
  snprintf(tmp,sizeof tmp,"%s.tmp",path);f=fopen(tmp,"wb");if(!f)return -1;
- ok=fprintf(f,"N57SETTINGS 2\nunits_cv %u\nfavorites %u %u %u\nlimits %.2f %.2f %.2f\n",m->units_cv,
-            m->favorites[0],m->favorites[1],m->favorites[2],m->limits[0],m->limits[1],m->limits[2])>0;
+ ok=fprintf(f,"N57SETTINGS 3\nunits_cv %u\nfavorites %u %u %u\nlimits %.2f %.2f %.2f\nlayout %u\n",m->units_cv,
+            m->favorites[0],m->favorites[1],m->favorites[2],m->limits[0],m->limits[1],m->limits[2],m->layout)>0;
  if(fclose(f))ok=0;
  if(!ok){unlink_file(tmp);return -1;}
 #ifdef _WIN32

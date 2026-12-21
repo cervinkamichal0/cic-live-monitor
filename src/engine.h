@@ -29,6 +29,20 @@ static const EngineDef *engine_lookup(const N57Response *r,unsigned address)
   if(rank==n && best && strcmp(best->name,e->name))return NULL;
   best=e;rank=n;
  }
+ if(best || !kwp)return best;
+ /* KWP: like the EDIABAS group file, a newer diagnosis index of a known variant
+    keeps the SGBD of the nearest lower index (e.g. MSD80/MSD81 list only 0000). */
+ {
+  unsigned near=0,found=0,pass;
+  for(pass=0;pass<2;pass++)for(i=0;i<sizeof engines/sizeof engines[0];i++){
+   const EngineDef *e=engines+i;unsigned n=(unsigned)strlen(e->variant);
+   if(e->address!=address || !e->kwp || e->diag>diag || !strcmp(e->variant,"*") || strncmp(variant,e->variant,n))continue;
+   if(!pass){if(!found || e->diag>near)near=e->diag;found=1;continue;}
+   if(e->diag!=near)continue;
+   if(best && strcmp(best->name,e->name))return NULL;
+   best=e;
+  }
+ }
  return best;
 }
 
@@ -67,8 +81,8 @@ static int engine_select(N57Profile *p,const N57Response *r,const EngineDef *e,
 
 static unsigned engine_signals(const N57Profile *p,const EngineDef *e)
 {
- unsigned i,mask=0;
- for(i=0;i<p->count;i++)mask|=1u<<p->reads[i].signal;
+ unsigned i;N57Mask mask=0;
+ for(i=0;i<p->count;i++)mask|=N57_BIT(p->reads[i].signal);
  /* Require filter-specific measurements, never just exhaust temperature. */
  if(p->no_dpf || !e || !e->diesel || !(mask & N57_FILTER_MASK))
   mask&=~N57_RANGE(N57_EGT,N57_PEDAL);

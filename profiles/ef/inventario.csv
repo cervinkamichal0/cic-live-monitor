@@ -43,10 +43,10 @@ E65;ME9E65_6;Motorelektronik ME 9 8 Zylinder N62;KWP;12;3051;0103;Candidato de b
 E60;ME9N62;Motorelektronik ME 9 8 Zylinder N62;KWP;12;3251;0014;Candidato de banco;4;RPM, Refrigerante, Admision, Caudal
 E60;ME9N62;Motorelektronik ME 9 8 Zylinder N62;KWP;12;3251;0020;Candidato de banco;4;RPM, Refrigerante, Admision, Caudal
 E65;ME9N62;Motorelektronik ME 9 8 Zylinder N62;KWP;12;3051;0014;Candidato de banco;4;RPM, Refrigerante, Admision, Caudal
-E60;MSD80N43;Motorelektronik MS 80 4 Zylinder N43;KWP;12;3636;0000;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal
-E60;MSD80N43;Motorelektronik MS 80 4 Zylinder N43;KWP;12;3636;0010;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal
-E60;MSD80N43;Motorelektronik MS 81 4 Zylinder N43;KWP;12;5450;0000;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal
-E60;MSD80N43;Motorelektronik MS 81 4 Zylinder N43;KWP;12;5450;0010;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal
+E60;MSD80N43;Motorelektronik MS 80 4 Zylinder N43;KWP;12;3636;0000;Candidato de banco;16;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa, Wastegate, BajaPresion
+E60;MSD80N43;Motorelektronik MS 80 4 Zylinder N43;KWP;12;3636;0010;Candidato de banco;16;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa, Wastegate, BajaPresion
+E60;MSD80N43;Motorelektronik MS 81 4 Zylinder N43;KWP;12;5450;0000;Candidato de banco;16;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa, Wastegate, BajaPresion
+E60;MSD80N43;Motorelektronik MS 81 4 Zylinder N43;KWP;12;5450;0010;Candidato de banco;16;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa, Wastegate, BajaPresion
 E60;D50M57C0;Dieselelektronik DDE 5 6 Zylinder M57;KWP;12;4A45;0010;Candidato de banco;14;RPM, Refrigerante, MAP, Atmosferica, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin
 E60;D50M57C0;Dieselelektronik DDE 5 6 Zylinder M57;KWP;12;4A45;0011;Candidato de banco;14;RPM, Refrigerante, MAP, Atmosferica, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin
 E60;D50M57E0;Dieselelektronik DDE 5 6 Zylinder M57;KWP;12;4A45;0012;Candidato de banco;15;RPM, Refrigerante, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin
@@ -68,12 +68,12 @@ E65;D62M57B0;Dieselelektronik DDE 6 6 Zylinder M57 TU2;KWP;12;4C53;0010;Candidat
 E90;D62M57B0;Dieselelektronik DDE 6 6 Zylinder M57 TU2;KWP;12;4C53;0012;Candidato de banco;17;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza
 E90;D62M57B0;Dieselelektronik DDE 6 6 Zylinder M57 TU2;KWP;12;4C53;0030;Candidato de banco;17;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza
 E63;MSDA70;Motorelektronik MS 70 6 Zylinder N54;KWP;12;3332;0000;Sin PRG;0;
-E63;MSD80;Motorelektronik MS 80 6 Zylinder N53/N54;KWP;12;3333;0000;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal
-E70;MSD80;Motorelektronik MS 81 6 Zylinder N53/N54;KWP;12;4131;0000;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal
-E63;MSV70;Motorelektronik MS 70 6 Zylinder N52;KWP;12;3334;0000;Candidato de banco;6;RPM, Refrigerante, Aceite, MAP, Par, Admision
-E63;MSV70;Motorelektronik MS 70 6 Zylinder N52;KWP;12;3334;0100;Candidato de banco;6;RPM, Refrigerante, Aceite, MAP, Par, Admision
-E63;MSV80;Motorelektronik MS 80 6 Zylinder N51/N52K;KWP;12;4D57;0000;Candidato de banco;8;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal
-E90;MSV80;Motorelektronik MS 80 6 Zylinder N51;KWP;12;3637;0000;Candidato de banco;8;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal
+E63;MSD80;Motorelektronik MS 80 6 Zylinder N53/N54;KWP;12;3333;0000;Candidato de banco;16;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa, Wastegate, BajaPresion
+E70;MSD80;Motorelektronik MS 81 6 Zylinder N53/N54;KWP;12;4131;0000;Candidato de banco;16;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa, Wastegate, BajaPresion
+E63;MSV70;Motorelektronik MS 70 6 Zylinder N52;KWP;12;3334;0000;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E63;MSV70;Motorelektronik MS 70 6 Zylinder N52;KWP;12;3334;0100;Candidato de banco;10;RPM, Refrigerante, Aceite, MAP, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E63;MSV80;Motorelektronik MS 80 6 Zylinder N51/N52K;KWP;12;4D57;0000;Candidato de banco;12;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa
+E90;MSV80;Motorelektronik MS 80 6 Zylinder N51;KWP;12;3637;0000;Candidato de banco;12;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa
 E65;D50M57A0;Dieselelektronik DDE 5 6 Zylinder M57;KWP;12;30303539;0010;Candidato de banco;14;RPM, Refrigerante, MAP, Atmosferica, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin
 E65;D50M57A0;Dieselelektronik DDE 5 6 Zylinder M57;KWP;12;3539;0010;Candidato de banco;14;RPM, Refrigerante, MAP, Atmosferica, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin
 E65;D51MM670;Dieselelektronik DDE 5 8 Zylinder M67 Master;KWP;12;30303541;0010;Candidato de banco;14;RPM, Refrigerante, MAP, Atmosferica, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin
@@ -99,14 +99,14 @@ E65;N73_L0;Motorelektronik ME 9 12 Zylinder N73 Slave;KWP;13;3052;0011;Candidato
 E65;N73TU_L0;Motorelektronik ME 9 12 Zylinder N73 Slave TUE;KWP;13;3434;0001;Candidato de banco;4;RPM, Refrigerante, Admision, Caudal
 E65;D63SM670;Dieselelektronik DDE 6 8 Zylinder M67 TU Slave;KWP;13;4C54;0010;Candidato de banco;15;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, DiferencialDPF, Hollin, Ceniza
 E65;D63SM670;Dieselelektronik DDE 6 8 Zylinder M67 TU Slave;KWP;13;4C54;0011;Candidato de banco;15;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, DiferencialDPF, Hollin, Ceniza
-E68;N73H_R0;Motorelektronik ME 9 12 Zylinder N73 Master;KWP;12;*;0BA0;Candidato de banco;7;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision
-E68;N73H_L0;Motorelektronik ME 9 12 Zylinder N73 Slave;KWP;13;*;0BA0;Candidato de banco;7;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision
-E70;MSD85;Motorelektronik MS 85 8 Zylinder S63;KWP;12;3938;0001;Candidato de banco;7;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal
-E71;MSD85;Motorelektronik MS 85 8 Zylinder N63;KWP;12;3939;0001;Candidato de banco;7;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal
-E70;MEVD17KW;Motorelektronik ME VD17.2 6 Zylinder N55;KWP;12;4D56;0001;Candidato de banco;8;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal
+E68;N73H_R0;Motorelektronik ME 9 12 Zylinder N73 Master;KWP;12;*;0BA0;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E68;N73H_L0;Motorelektronik ME 9 12 Zylinder N73 Slave;KWP;13;*;0BA0;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E70;MSD85;Motorelektronik MS 85 8 Zylinder S63;KWP;12;3938;0001;Candidato de banco;10;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
+E71;MSD85;Motorelektronik MS 85 8 Zylinder N63;KWP;12;3939;0001;Candidato de banco;10;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
+E70;MEVD17KW;Motorelektronik ME VD17.2 6 Zylinder N55;KWP;12;4D56;0001;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
 E71;D73N57D0;Dieselelektronik DDE 7.31 6 Zylinder N57;KWP;12;5859;0010;Candidato de banco;26;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4, Cil5, Cil6
-E72;MSD85Y;Motorelektronik MS 85 8 Zylinder N63 Hybrid;KWP;12;3732;0001;Candidato de banco;7;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal
-E72;MSD85Y;Motorelektronik MS 85 8 Zylinder N63 Hybrid;KWP;12;565A;0001;Candidato de banco;7;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal
+E72;MSD85Y;Motorelektronik MS 85 8 Zylinder N63 Hybrid;KWP;12;3732;0001;Candidato de banco;10;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
+E72;MSD85Y;Motorelektronik MS 85 8 Zylinder N63 Hybrid;KWP;12;565A;0001;Candidato de banco;10;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
 E82;EDME82;Elektrische Digitale Motorelektronik eDME;KWP;12;5630;0001;Candidato de banco;1;Acelerador
 E83;D60M47A0;Dieselelektronik DDE 6 4 Zylinder E83 M47 TU2;KWP;12;4C50;0030;Candidato de banco;17;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza
 E83;D60M47A0;Dieselelektronik DDE 6 4 Zylinder E83 M47 TU2;KWP;12;4C50;0031;Candidato de banco;17;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza
@@ -123,14 +123,14 @@ E90;D60M47A0;Dieselelektronik DDE 6 4 Zylinder M47 TU2 uL;KWP;12;4C51;0021;Candi
 E90;D60M47A0;Dieselelektronik DDE 6 4 Zylinder M47 TU2 uL;KWP;12;4C51;0022;Candidato de banco;17;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza
 E83;D71N47B0;Dieselelektronik DDE 6 4 Zylinder N47 oL (11 hex);KWP;12;5742;0020;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 E83;D71N47D0;Dieselelektronik DDE 7.1 4 Zylinder N47 oL EU5;KWP;12;5742;0050;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
-E84;MEVD174K;Motorelektronik ME VD17.2.4 4 Zylinder N20;KWP;12;3233;0001;Candidato de banco;8;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal
-E84;MEVD174K;Motorelektronik ME VD17.2.9 4 Zylinder N20;KWP;12;5A4A;0001;Candidato de banco;8;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal
+E84;MEVD174K;Motorelektronik ME VD17.2.4 4 Zylinder N20;KWP;12;3233;0001;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+E84;MEVD174K;Motorelektronik ME VD17.2.9 4 Zylinder N20;KWP;12;5A4A;0001;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
 E84;D73N47A0;Dieselelektronik DDE 7.31 4 Zylinder N47 D20T1;KWP;12;5859;0020;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
-E85;MSS70;Motorelektronik MSS70 6 Zylinder S54;KWP;12;4B31;0000;Candidato de banco;7;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision
-E85;MSS70;Motorelektronik MSS70 6 Zylinder S54;KWP;12;4B31;0001;Candidato de banco;7;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision
-E87;MEV17N46;Motorelektronik ME V17.2.1 4 Zylinder N46;KWP;12;3144;0000;Candidato de banco;7;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision
-E87;MEV17N46;Motorelektronik ME V17.2.1 4 Zylinder N46;KWP;12;3144;0001;Candidato de banco;7;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision
-E87;ME17N45;Motorelektronik ME 17.2.1 4 Zylinder N45;KWP;12;3145;0001;Candidato de banco;7;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision
+E85;MSS70;Motorelektronik MSS70 6 Zylinder S54;KWP;12;4B31;0000;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E85;MSS70;Motorelektronik MSS70 6 Zylinder S54;KWP;12;4B31;0001;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E87;MEV17N46;Motorelektronik ME V17.2.1 4 Zylinder N46;KWP;12;3144;0000;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E87;MEV17N46;Motorelektronik ME V17.2.1 4 Zylinder N46;KWP;12;3144;0001;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
+E87;ME17N45;Motorelektronik ME 17.2.1 4 Zylinder N45;KWP;12;3145;0001;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Encendido, Lambda1, Lambda2, Mariposa
 E87;MEV9N46L;Motorelektronik ME9.2 4 Zylinder N46;KWP;12;324C;0001;Candidato de banco;4;RPM, Refrigerante, Admision, Caudal
 E87;MEV9N46L;Motorelektronik ME9.2 4 Zylinder N46;KWP;12;324C;0011;Candidato de banco;4;RPM, Refrigerante, Admision, Caudal
 E90;MEV9N46L;Motorelektronik ME9.2 4 Zylinder N45;KWP;12;334C;0011;Candidato de banco;4;RPM, Refrigerante, Admision, Caudal
@@ -139,8 +139,8 @@ E90;D71N47A0;Dieselelektronik DDE 7.1 4 Zylinder N47 oL;KWP;12;5742;0010;Candida
 E90;D71N47A0;Dieselelektronik DDE 7.1 4 Zylinder N47 oL;KWP;12;5742;0011;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 E87;D71N47C0;Dieselelektronik DDE 7.1 4 Zylinder N47 TL EU5;KWP;12;5742;0060;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 E90;D71N47C0;Dieselelektronik DDE 7.1 4 Zylinder N47 oL EU5;KWP;12;5742;0040;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
-E89;MEVD176K;Motorelektronik ME VD17.2.6 6 Zylinder N55;KWP;12;4D56;0002;Candidato de banco;8;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal
-E89;MEVD176K;Motorelektronik ME VD17.2.6 6 Zylinder N55 Bosch Hochdruckpumpe;KWP;12;5951;0001;Candidato de banco;8;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal
+E89;MEVD176K;Motorelektronik ME VD17.2.6 6 Zylinder N55;KWP;12;4D56;0002;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+E89;MEVD176K;Motorelektronik ME VD17.2.6 6 Zylinder N55 Bosch Hochdruckpumpe;KWP;12;5951;0001;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
 E90;MSS60;Motorelektronik MSS60 8 Zylinder S65;KWP;12;4A5A;0000;Candidato de banco;4;RPM, Aceite, Atmosferica, Admision
 E90;D60M57A0;Dieselelektronik DDE 6 6 Zylinder M57 TU2 uL;KWP;12;4C52;0060;Candidato de banco;17;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza
 E90;D62M57A0;Dieselelektronik DDE 6 6 Zylinder M57 TU2 TOP;KWP;12;4C53;0050;Candidato de banco;17;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza
@@ -151,34 +151,34 @@ E90;D73N57B0;Dieselelektronik DDE 7.3 6 Zylinder N57;KWP;12;5744;0010;Candidato 
 E90;D73N57C0;Dieselelektronik DDE 7.3 6 Zylinder M57TUE2US;KWP;12;5744;0030;Candidato de banco;26;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4, Cil5, Cil6
 E90;D72N47B0;Dieselelektronik DDE 7.21 4 Zylinder N47TU oL;KWP;12;5745;0010;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 E90;D72N47B0;Dieselelektronik DDE 7.01 4 Zylinder N47TU oL;KWP;12;5A5A;0020;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
-F01;MSD85L6;Motorelektronik MSD 85 8 Zylinder N63;UDS;12;*;0F1090;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
+F01;MSD85L6;Motorelektronik MSD 85 8 Zylinder N63;UDS;12;*;0F1090;Candidato de banco;10;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
 F01;D73N57A0;Dieselelektronik DDE 7.3 6 Zylinder N57;UDS;12;*;0F10A0;Candidato de banco;26;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4, Cil5, Cil6
-F01;MSD87;Motorelektronik MSD 87 6 Zylinder N54;UDS;12;*;0F1370;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F01;MSD87_R0;Motorelektronik MSD 87 12 Zylinder N74 Master;UDS;12;*;0F1380;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F01;MSV90;Motorelektronik MS 90 6 Zylinder N52 TU;UDS;12;*;0F13E0;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F01;MEVD172;Motorelektronik ME V 17.2 6 Zylinder N55;UDS;12;*;0F13F0;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F01;N63TU_R0;Motorelektronik ME VD17.2 8 Zylinder N63 TU Master;UDS;12;*;0F1A20;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F01;MSD87_L0;Motorelektronik MSD 87 12 Zylinder N74 Slave;UDS;13;*;0F1380;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F01;N63TU_L0;Motorelektronik ME VD17.2 8 Zylinder N63 TU Slave;UDS;13;*;0F1A20;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F04;MSD85YL6;Motorelektronik MSD 85 8 Zylinder N63 Hybrid;UDS;12;*;0F1780;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
+F01;MSD87;Motorelektronik MSD 87 6 Zylinder N54;UDS;12;*;0F1370;Candidato de banco;12;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa
+F01;MSD87_R0;Motorelektronik MSD 87 12 Zylinder N74 Master;UDS;12;*;0F1380;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
+F01;MSV90;Motorelektronik MS 90 6 Zylinder N52 TU;UDS;12;*;0F13E0;Candidato de banco;12;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa
+F01;MEVD172;Motorelektronik ME V 17.2 6 Zylinder N55;UDS;12;*;0F13F0;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+F01;N63TU_R0;Motorelektronik ME VD17.2 8 Zylinder N63 TU Master;UDS;12;*;0F1A20;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+F01;MSD87_L0;Motorelektronik MSD 87 12 Zylinder N74 Slave;UDS;13;*;0F1380;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
+F01;N63TU_L0;Motorelektronik ME VD17.2 8 Zylinder N63 TU Slave;UDS;13;*;0F1A20;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+F04;MSD85YL6;Motorelektronik MSD 85 8 Zylinder N63 Hybrid;UDS;12;*;0F1780;Candidato de banco;10;RPM, Refrigerante, Aceite, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2
 F10;D73N57E0;Dieselelektronik DDE 7.31 6 Zylinder N57 oL;UDS;12;*;0F17B0;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F10;D73N57E0;Dieselelektronik DDE 7.31 4 Zylinder N47 D20T1;UDS;12;*;0F17B4;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F10;D73N57E0;Dieselelektronik DDE 7.31 6 Zylinder N57 D30T1;UDS;12;*;0F17B8;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F10;D73N57E0;Dieselelektronik DDE 7.31 6 Zylinder N57 D30S1;UDS;12;*;0F17BC;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F15;D73N57E0;Dieselelektronik DDE 7.51 6 Zylinder N57 D30T1;UDS;12;*;0F1EF0;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
-F10;MEVD172Y;Motorelektronik ME VD17.2 6 Zylinder MSA/Hybrid;UDS;12;*;0F1910;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
+F10;MEVD172Y;Motorelektronik ME VD17.2 6 Zylinder MSA/Hybrid;UDS;12;*;0F1910;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
 F10;D72N47A0;Dieselelektronik DDE 7.41 6 Zylinder N57 TU uL/oL;UDS;12;*;0F1920;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F25;D72N47A0;Dieselelektronik DDE 7.2 4 Zylinder N47 TU;UDS;12;*;0F1740;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F25;D72N47A0;Dieselelektronik DDE 7.01 4 Zylinder N47 TU uL/oL;UDS;12;*;0F18A0;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
-F10;S63TU_R0;Motorelektronik ME VD17.2 8 Zylinder S63 TU Master;UDS;12;*;0F1A10;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F10;S63TU_L0;Motorelektronik ME VD17.2 8 Zylinder S63 TU Slave;UDS;13;*;0F1A10;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F20;MEVD1725;Motorelektronik ME V 17.25 4 Zylinder N13;UDS;12;*;0F17F0;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
-F25;MEVD1724;Motorelektronik ME V 17.2.4 4 Zylinder N20;UDS;12;*;0F1810;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
+F10;S63TU_R0;Motorelektronik ME VD17.2 8 Zylinder S63 TU Master;UDS;12;*;0F1A10;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+F10;S63TU_L0;Motorelektronik ME VD17.2 8 Zylinder S63 TU Slave;UDS;13;*;0F1A10;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+F20;MEVD1725;Motorelektronik ME V 17.25 4 Zylinder N13;UDS;12;*;0F17F0;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
+F25;MEVD1724;Motorelektronik ME V 17.2.4 4 Zylinder N20;UDS;12;*;0F1810;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
 F30;D75BX7A0;Dieselelektronik DDE 7.31 N47/N57 TU Top;UDS;12;*;0F1F70;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F30;D75BX7A0;Dieselelektronik DDE 7.51 N47/N57 TU Top;UDS;12;*;0F1F80;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F30;D70BX7A0;Dieselelektronik DDE 7.01 N47 TU UL/OL;UDS;12;*;0F1F90;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
 F30;D70BX7A0;Dieselelektronik DDE 7.41 N57 TU OL;UDS;12;*;0F1FA0;Candidato de banco;24;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, ObjetivoTurbo, Rail, ObjetivoRail, Admision, Caudal, Inyeccion, Escape, EntradaDPF, DiferencialDPF, Hollin, Ceniza, Regeneracion, DesdeRegeneracion, Acelerador, Cil1, Cil2, Cil3, Cil4
-F30;N55_ALP;Motorelektronik ME VD172.6 fur 6 Zylinder Alpina B3;UDS;12;*;0F2220;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
+F30;N55_ALP;Motorelektronik ME VD172.6 fur 6 Zylinder Alpina B3;UDS;12;*;0F2220;Candidato de banco;12;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Lambda2, Mariposa
 F34;D83BX7C0;Dieselelektronik DDE 8.12 Pre35up;UDS;12;*;0F1FF4;Sin PRG;0;
 F40;D83BX7C0;Dieselelektronik DDE 8.53 LU NeMo;UDS;12;*;0F2674;Sin PRG;0;
 F55;D83BX7C0;Dieselelektronik DDE 8.03 LU NeMo;UDS;12;*;0F2670;Sin PRG;0;
@@ -189,7 +189,7 @@ F40;DME8FF_R;Motorelektronik DME8.3T.0 B38TU SP2018;UDS;12;*;0F26E4;Sin PRG;0;
 F56;DME8FF_R;Motorelektronik DME8.x.T B38 TU;UDS;12;*;0F25A0;Sin PRG;0;
 F56;DME8FF_R;Motorelektronik DME8.x.T B48 TU;UDS;12;*;0F25A2;Sin PRG;0;
 F90;DME8FF_R;Motorelektronik DME8.8 8 Zylinder M-GmbH;UDS;12;*;0F2460;Sin PRG;0;
-F56;DME_BX8;Motorelektronik ME VD172.3 B38;UDS;12;*;0F1D20;Candidato de banco;6;RPM, Refrigerante, Aceite, MAP, Atmosferica, Admision
-F56;DME_BX8;Motorelektronik ME VD172.3 B48 BN2020;UDS;12;*;0F1D22;Candidato de banco;6;RPM, Refrigerante, Aceite, MAP, Atmosferica, Admision
-F80;S55;Motorelektronik ME VD172.6 fur 6 Zylinder M-GmbH;UDS;12;*;0F1EA0;Candidato de banco;5;RPM, Refrigerante, Par, Admision, Caudal
+F56;DME_BX8;Motorelektronik ME VD172.3 B38;UDS;12;*;0F1D20;Candidato de banco;9;RPM, Refrigerante, Aceite, MAP, Atmosferica, Admision, Encendido, Lambda1, Mariposa
+F56;DME_BX8;Motorelektronik ME VD172.3 B48 BN2020;UDS;12;*;0F1D22;Candidato de banco;9;RPM, Refrigerante, Aceite, MAP, Atmosferica, Admision, Encendido, Lambda1, Mariposa
+F80;S55;Motorelektronik ME VD172.6 fur 6 Zylinder M-GmbH;UDS;12;*;0F1EA0;Candidato de banco;11;RPM, Refrigerante, Aceite, MAP, Atmosferica, Par, Admision, Caudal, Encendido, Lambda1, Mariposa
 F90;DME8FF_L;Motorelektronik DME8.8 8 Zylinder M-GmbH;UDS;13;*;0F2460;Sin PRG;0;

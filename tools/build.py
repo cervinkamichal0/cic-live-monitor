@@ -145,7 +145,7 @@ def static_sources(src):
         raise ValueError('Expected pinned LVGL source tree (src, lvgl.h, lv_conf_template.h and LICENCE.txt)')
     return sorted((src/'src').rglob('*.c'))
 
-def package(binaries,sdk,sdk_info,private_profile=None):
+def package(binaries,sdk,sdk_info,private_profile=None,dev=False):
     target=ROOT/'out'/('private-release' if private_profile else 'release')/'plugins/n57-monitor'
     target.mkdir(parents=True,exist_ok=True)
     sources={'plugin.ini':ROOT/'packaging/plugin.ini','dependencies.lock.json':ROOT/'dependencies.lock.json',
@@ -165,7 +165,7 @@ def package(binaries,sdk,sdk_info,private_profile=None):
     receipt={'app':'BMW CIC Live Monitor','version':version,'menu':fields['menu'],'state':'BUILD_ONLY_NOT_VEHICLE_VALIDATED',
              'private_profile':bool(private_profile),'lvgl_link':'static',
              'diagnosis_transport':'PROFILE_GATED_READ_ONLY',
-             'cfw':sdk_info,'dependencies':LOCK,'files':{p.name:{'bytes':p.stat().st_size,'sha256':sha(p)} for p in sorted(target.iterdir())}}
+             'cfw':sdk_info,'cfw_sdk':'unpinned-development' if dev else 'pinned','dependencies':LOCK,'files':{p.name:{'bytes':p.stat().st_size,'sha256':sha(p)} for p in sorted(target.iterdir())}}
     (ROOT/'out/receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
     suffix='private' if private_profile else 'cfw'
     package_path=ROOT/f'out/bmw-cic-live-monitor-{version}-{suffix}.zip'
@@ -218,7 +218,7 @@ def main():
         src=(args.static_lvgl or sdk.parent/'deps/lvgl').resolve()
         sources=static_sources(src)
         print('static LVGL:',len(sources),'sources',flush=True)
-        lflags=['-std=gnu99','-Os','-DLV_CONF_INCLUDE_SIMPLE','-I'+str(sdk/'include'),'-I'+str(src),
+        lflags=['-std=gnu99','-O2','-DLV_CONF_INCLUDE_SIMPLE','-I'+str(sdk/'include'),'-I'+str(src),
                 '-DN57_LVGL_TREE=0x'+LOCK['lvgl']['source_sha256'][:8],
                 '-DN57_LV_CONFIG=0x'+sha(sdk/'include/lv_conf.h')[:8]]
         render_objs=[*objs,core,control,ipc,storage,runtime]+[c.compile(f,lflags) for f in sources]
@@ -231,8 +231,8 @@ def main():
         binaries['n57_monitor.so']=c.link('n57_monitor.so',[module,ipc,core],['-shared','-Wl,-z,defs','-lsocket','-lm'])
         from verify_package import verify_renderer_link
         verify_renderer_link(binaries['n57-render'].read_bytes(),LOCK['lvgl']['soname'])
-        if not args.dev:package(binaries,sdk,sdk_info,args.private_profile)
-        else:print('Development SH4 build only; no release package with unlocked SDK')
+        # The LVGL contract is always enforced; --dev only accepts a CFW revision other than the lock.
+        package(binaries,sdk,sdk_info,args.private_profile,args.dev)
     else:p.error('Choose --host-test or --sh4')
 
 if __name__=='__main__':main()

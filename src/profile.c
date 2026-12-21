@@ -127,10 +127,10 @@ static int profile_parse(FILE *f,const char *text,N57Profile *p,char *error,size
     memcpy(p->jobs[p->job_count].read.request,r->request,r->size);memcpy(p->jobs[p->job_count].read.prefix,r->prefix,r->prefix_size);
     ++p->job_count;
    }
-   if(!used || line[used] || r->signal>=N57_BOOST || (seen&(1u<<r->signal)) ||
+   if(!used || line[used] || r->signal>=N57_BOOST || (seen&N57_BIT(r->signal)) ||
     !r->width || r->width>4 || r->offset>N57_DIAG_BYTES || r->width>N57_DIAG_BYTES-r->offset ||
     r->offset<r->prefix_size || r->little>1 || r->is_signed>1 || !isfinite(r->scale) || !isfinite(r->add) || r->scale==0){bad=1;break;}
-   seen|=1u<<r->signal;++p->count;
+   seen|=N57_BIT(r->signal);++p->count;
   }else {bad=1;break;}
  }
  if(f && ferror(f))bad=1;

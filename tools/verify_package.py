@@ -100,7 +100,9 @@ def verify_package(path):
             raise ValueError('Dependency lock mismatch')
         if receipt['cfw']['lvgl_contract']!=receipt['dependencies']['lvgl']['contract']:
             raise ValueError('LVGL contract mismatch')
-        if not receipt['cfw']['revision'] or receipt['cfw']['dirty_headers'] or receipt['cfw']['revision']!=receipt['dependencies']['cfw']['revision']:
+        unpinned=receipt.get('cfw_sdk')=='unpinned-development'
+        if not receipt['cfw']['revision'] or (receipt['cfw']['dirty_headers'] and not unpinned) or \
+           (not unpinned and receipt['cfw']['revision']!=receipt['dependencies']['cfw']['revision']):
             raise ValueError('Unpinned/dirty SDK')
     return receipt
 

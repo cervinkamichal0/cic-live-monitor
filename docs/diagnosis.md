@@ -113,6 +113,31 @@ After you have the car's `1A 80` answer, regenerate with `--identity`, compare t
 or ISTA, keep the capture in `evidence`, set `verified 1` and copy the file to the app's data directory.
 The build neither installs nor packages it.
 
+## E and F series catalog
+
+`tools/generate_ef.py` builds the 85 built-in profiles from the PRGs in `C:/EDIABAS`. For every ECU of the
+engine groups in `T_GRTB` it runs the jobs in EdiabasLib on the PC and fits each result the same way:
+
+- `STATUS_MESSWERTE` and the per-signal `STATUS_*` jobs.
+- KWP measurement tables (`MESSWERTETAB`) through `STATUS_MESSWERTBLOCK_LESEN` (`2C F0 02` define, `21 F0` read).
+- UDS tables (`SG_FUNKTIONEN`) through `STATUS_LESEN`, or `STATUS_BLOCK_LESEN` with dynamic block F303
+  (`2C 03`, `2C 01`, `22 F303`) on Bosch DMEs such as MSD87, MEVD17, N55 and S55.
+
+Petrol values come from the DME result names: `ZUENDWINKEL_ZYL1` / `ZUENDZEITPUNKT_ZYL1` (ignition),
+`LAMBDA_BANK1/2` or `LAMBDA_ISTWERT_GRUPPE1/2` (lambda), `DROSSELKLAPPENWINKEL` (throttle),
+`WASTEGATE_1_PWM` (wastegate) and `KRAFTSTOFF_NIEDERDRUCK` (low-pressure fuel).
+
+```powershell
+cd tools
+python generate_ef.py     # private/series-ef: profiles + coverage.json
+python package_ef.py      # replays every fitted sample through the C decoder
+python engines.py         # profiles/ef.inc for the build
+```
+
+ECU selection matches address, protocol, diagnostic index and variant. On KWP, a newer diagnostic index of
+a known variant uses the profile of the nearest lower index, as the EDIABAS group file does (MSD80 and
+MSD81 list only index `0000`).
+
 ## Faults (DTC)
 
 Reading is on demand: **Diagnosis > Read faults**. The collector runs `18 02 FF FF`, lists the codes and
@@ -135,10 +160,3 @@ CIC's own diagnosis clients use, did reach the ECUs; that is the transport in us
 picks the transport from the profile version: **v3 uses MOIP**, v1 and v2 still use the old HSFZ/Tester
 Assistant path in `src/transport.c`, kept for host tests and the UDS candidate. Only v3 profiles are
 meant for the car.
-
-## Pending in the car
-
-- Real `2C 10` readings and comparison with INPA/ISTA, scale validation (especially the `MESSWERTETAB` signals).
-- Fault list and detail on a real DDE.
-- Behaviour when the DDE is asleep (ignition off) and after bus errors.
-- Concurrency with BMW's own users of `06/F7` and `06/FA`.

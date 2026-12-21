@@ -24,7 +24,15 @@ NAMES=[
  'DIFFERENZDRUCK_CSF DIFFERENZDRUCK_UEBER_PARTIKELFILTER',
  'RUSSMASSE_IM_PARTIKELFILTER','OELASCHENMASSE','REGENERATION_LAEUFT',
  'REGENERATION_FAHRSTRECKE FAHRSTRECKE_SEIT_LETZTER_REGENERATION',
- 'PEDALWERT FAHRPEDALWERT WPED']
+ 'PEDALWERT FAHRPEDALWERT WPED']+['']*6+[
+ # Petrol (26..31): ignition, lambda per bank, throttle, wastegate, low-pressure fuel.
+ 'ZUENDWINKEL_ZYL1 ZUENDZEITPUNKT_ZYL1 ZUENDWINKEL ZUENDWINKEL_IST',
+ 'LAMBDA_BANK1 LAMBDA_ISTWERT_GRUPPE1 LAMBDA_ISTWERT_BANK1 LAMBDA_IST_BANK1',
+ 'LAMBDA_BANK2 LAMBDA_ISTWERT_GRUPPE2 LAMBDA_ISTWERT_BANK2 LAMBDA_IST_BANK2',
+ 'DROSSELKLAPPENWINKEL AKTUELLER_DK_WINKEL DROSSELKLAPPE_IST',
+ 'WASTEGATE_1_PWM WASTEGATE_PWM WASTEGATE_1_TASTVERHAELTNIS',
+ 'KRAFTSTOFF_NIEDERDRUCK KRAFTSTOFFDRUCK_NIEDERDRUCK NIEDERDRUCK']
+PETROL=range(26,32)
 RESULTS={'STAT_'+key+'_WERT':i for i,n in enumerate(NAMES) for key in n.split()}
 RESULTS.update({r:s for s,j,r,_ in SIGNALS})
 LABEL_MAP={l.upper():i for i,l in enumerate(LABELS) if i!=17}
@@ -43,6 +51,11 @@ def factor(sig,unit):
     if sig in (15,16) and u=='g':return 1
     if sig==18:return {'m':.001,'km':1}.get(u)
     if sig==19 and u in ('%','%ped'):return 1
+    if sig==26 and u in ('crk','kw','grdkw','gradkw','grad','deg','kwvot'):return 1
+    if sig in (27,28) and u in ('-','','lambda'):return 1
+    if sig==29 and u in ('%','%dk','tps','grad','deg'):return 1
+    if sig==30 and u=='%':return 1
+    if sig==31:return {'hpa':.001,'mbar':.001,'bar':1,'kpa':.01}.get(u)
 
 def read_spec(d,target,uds):
     seq=[x for x in d.get('exchanges',[]) if x['request'] not in ('1A80','22F150')]
@@ -61,7 +74,7 @@ def prefix(q):
     return '6C10'
 
 # Choose physically plausible test inputs in the monitor's display units.
-TYPICAL=[1800,85,90,1200,1000,150,1300,400,450,35,25,20,350,300,30,12,10,1,70,25]+[0.5]*6
+TYPICAL=[1800,85,90,1200,1000,150,1300,400,450,35,25,20,350,300,30,12,10,1,70,25]+[0.5]*6+[12,1.0,1.0,20,40,5]
 
 def fit(call,key,n,sig,factor):
     def get(data):
@@ -137,8 +150,8 @@ def generate(item):
             if not key.endswith('_WERT'):continue
             sig=RESULTS.get(key)
             if desired and desired[0]==key:sig=desired[1]
-            if sig is None or sig in signals or (not diesel and 12<=sig<=18):continue
-            if four and sig>=24:continue
+            if sig is None or sig in signals or (not diesel and 12<=sig<=18) or (diesel and sig in PETROL):continue
+            if four and sig in (24,25):continue
             if sig==17:
                 try:
                     def bit_value(i):
@@ -179,11 +192,15 @@ def generate(item):
                 key=r.get('RESULTNAME','').upper()
                 label=r.get('LABEL','')
                 sig=RESULTS.get(key,LABEL_MAP.get(label.upper()))
-                if sig is None or sig in signals or (not diesel and 12<=sig<=18):continue
+                if sig is None or sig in signals or (not diesel and 12<=sig<=18) or (diesel and sig in PETROL):continue
+                if four and sig in (24,25):continue
                 width=WIDTH.get(r.get('DATENTYP','-').split()[-1].lower())
                 if not width:continue
                 job='STATUS_LESEN' if uds else 'STATUS_MESSWERTBLOCK_LESEN'
                 arg='LABEL;'+label if uds else 'JA;'+r['ARG']
+                if uds and job not in available and 'STATUS_BLOCK_LESEN' in available:
+                    # Bosch UDS DMEs (MSD87, MEVD17, N55/S55): dynamic block F303 by table argument.
+                    job,arg='STATUS_BLOCK_LESEN','3;JA;ARG;'+r['ARG']
                 if job in available:probe(job,arg,width,(key,sig))
     finally:b.close()
     lines=['N57PROFILE '+('2' if uds else '3'),'name '+ecu,'target %02X'%target,

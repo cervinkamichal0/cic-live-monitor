@@ -69,7 +69,8 @@ N57/1 P <rpm> <torque> <timestamp> <source>
 N57/1 K <key> <steps> <pressed>
 N57/1 T <status>
 N57/1 I <identification_hex>
-N57/1 PAGE <page> <needed_mask_hex>
+N57/1 PAGE <page> <needed_mask_hex64> <bank>
+N57/1 CAP <available_mask_hex64> <bank> <live_only> <identity>
 N57/1 LANG <es|en>
 N57/1 C <id> DTC
 N57/1 C <id> LOG <0|1>
@@ -89,7 +90,10 @@ N57/1 D <generation> <index> <count> <description>
 
 ## Data model
 
-28 signals (`enum N57Signal` in `include/n57/core.h`), each with a range and a time-to-live. A sample
+34 signals (`enum N57Signal` in `include/n57/core.h`): 26 diesel and common values, 6 petrol values
+(ignition advance, lambda bank 1 and 2, throttle, wastegate duty, low-pressure fuel) and two derived
+values (relative boost, estimated power). Signal sets travel as 64-bit masks (`N57Mask`). Each signal has
+a range and a time-to-live. A sample
 is `VALID`, `MISSING` or `REJECTED`; a value older than its TTL is shown as unavailable. Relative boost
 is absolute manifold pressure minus barometric pressure; estimated power derives from RPM and torque
 with the same timestamp and source. History keeps 301 points (five minutes at 1 Hz) for the charts.
@@ -100,10 +104,28 @@ The collector keeps one request in flight and **reads only what is on screen**. 
 mask of the signals it needs (`n57_needed`): the cards of the visible page, the three chart favorites, the signals
 behind any personal alert limit that is set, and the inputs of derived values (boost needs manifold and barometric
 pressure, power needs RPM and torque). Diagnosis and Settings request nothing. A job none of whose signals is needed
-is skipped. With the CSV log on, every signal is read so the log is complete. Targets are
-1 Hz for temperatures and one read every 5 s for DPF values; they are goals, not guarantees. One query
+is skipped. With the CSV log on, every signal is read so the log is complete. Fast values are read
+every 100 ms, temperatures every second and DPF values every 5 s; due jobs run back to back. One query
 has a global 2 s deadline and at most 32 frames of 512 bytes. Repeated loss forces a re-identification
 before the next job. A DTC read is exclusive: no other job runs while it is active.
+
+## Rendering
+
+`n57-render` owns one LVGL display the size of the CIC overlay (1280x480 or 800x480).
+
+- **30 FPS**: the LVGL refresh timer runs every 33 ms and widgets are updated at the same rate.
+- **Direct mode**: LVGL draws straight into the frame that is presented, so there is no intermediate draw
+  buffer and no copy. Only the bounding box of what changed is sent with `present_rect`.
+- **Partial repaint**: pages are rebuilt only when their content changes (page, layout, units, language,
+  ECU). Values, needles, shift lights and bars repaint only their own area.
+- **Gliding needles**: gauge needles ease toward each new sample every frame. When the average frame
+  takes longer than 40 ms they switch to jumping to each sample, and glide again below 25 ms.
+- **Flat fills**: panels use solid colours; captions, values and accents are plain text and rectangles.
+- Every five seconds the renderer logs `perf: fps render_avg render_max present_avg present_max
+  update_total kpx_per_frame` to the CFW plugin log.
+
+The Driving page has four layouts (`N57_LAYOUTS`): gauges, digital, bars and minimal. Up/down on the
+Driving page or the Settings row switch them; the choice is stored in `settings.ini` (version 3).
 
 ## Failure behaviour
 

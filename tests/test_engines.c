@@ -25,7 +25,7 @@ int main(void)
  assert(n57_needed(&m)==(1u<<N57_IAT));
  assert(!engine_select(&p,&r,e,".","."));
  assert(!n57_setting_visible(&m,6));
- m.page=N57_SETTINGS;m.selected=1;n57_key(&m,9,1,1);assert(m.selected==7);n57_key(&m,8,1,1);assert(m.secondary);
+ m.page=N57_SETTINGS;m.selected=1;n57_key(&m,9,1,1);assert(m.selected==8);n57_key(&m,9,1,1);assert(m.selected==7);n57_key(&m,8,1,1);assert(m.secondary);
  m.page=N57_ENGINE;
  r.bytes[11]=0x10;r.bytes[12]=0x57;r.bytes[13]=0x44;
  e=engine_lookup(&r,0x12);assert(e && e->diesel);
@@ -41,6 +41,11 @@ int main(void)
  r.size=6;memcpy(r.bytes,"\x62\xf1\x50\x0f\x10\xa0",6);
  e=engine_lookup(&r,0x12);assert(e && e->diesel && !strcmp(e->name,"D73N57A0"));
  r.size--;assert(!engine_lookup(&r,0x12));
+ /* MSD81 (N54) with a diagnosis index newer than the 0000 in the group table */
+ memset(&r,0,sizeof r);r.size=16;r.bytes[0]=0x5a;r.bytes[1]=0x80;r.bytes[10]=0x00;r.bytes[11]=0x12;
+ r.bytes[12]=0x41;r.bytes[13]=0x31;
+ e=engine_lookup(&r,0x12);assert(e && !e->diesel && !strcmp(e->name,"MSD80"));
+ r.bytes[12]=0x5a;r.bytes[13]=0x5a;assert(!engine_lookup(&r,0x12)); /* unknown variant stays unknown */
  {
   unsigned i,j,unique=0;
   for(i=0;i<sizeof engines/sizeof engines[0];i++){

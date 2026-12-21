@@ -53,7 +53,7 @@ behaviour in the vehicle.
 
 ## Targets, not guarantees
 
-15 FPS drawing, fast signals up to 10 Hz, temperatures at 1 Hz, DPF every 5 s. Neither the build nor an
+30 FPS drawing (needles eased between samples), fast signals up to 10 Hz, temperatures at 1 Hz, DPF every 5 s. Neither the build nor an
 emulator guarantees them. The first car check is done parked; driving checks need a passenger.
 
 ## Car checklist

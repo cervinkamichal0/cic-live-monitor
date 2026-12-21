@@ -6,7 +6,7 @@ import subprocess
 import zipfile
 from series_ef import BASE, ROOT, catalog
 
-LABELS='RPM Refrigerante Aceite MAP Atmosferica Par ObjetivoTurbo Rail ObjetivoRail Admision Caudal Inyeccion Escape EntradaDPF DiferencialDPF Hollin Ceniza Regeneracion DesdeRegeneracion Acelerador Cil1 Cil2 Cil3 Cil4 Cil5 Cil6'.split()
+LABELS='RPM Refrigerante Aceite MAP Atmosferica Par ObjetivoTurbo Rail ObjetivoRail Admision Caudal Inyeccion Escape EntradaDPF DiferencialDPF Hollin Ceniza Regeneracion DesdeRegeneracion Acelerador Cil1 Cil2 Cil3 Cil4 Cil5 Cil6 Encendido Lambda1 Lambda2 Mariposa Wastegate BajaPresion'.split()
 exe=ROOT/'out/ef-decode.exe'
 subprocess.run(['gcc','-std=c99','-Wall','-Wextra','-Werror','-Iinclude','src/core.c','src/profile.c',
                 'tests/ef_decode.c','-lm','-o',str(exe)],cwd=ROOT,check=True)

@@ -3,15 +3,23 @@
 #include "core.h"
 #include "lvgl.h"
 typedef struct {
- lv_obj_t *screen,*status,*values[N57_SIGNALS],*gauge[2],*chart,*detail;
+ lv_obj_t *screen,*status,*values[N57_SIGNALS],*gauge[2],*chart,*detail,*fps;
  lv_meter_indicator_t *needle[2];
  lv_chart_series_t *series[3];
  const lv_font_t *value_fonts[N57_SIGNALS];
+ lv_obj_t *bars[N57_SIGNALS]; /* level bars of the Driving presentations */
+ float bar_min[N57_SIGNALS],bar_max[N57_SIGNALS];
+ lv_obj_t *seg[24]; /* RPM shift lights */
+ unsigned seg_count,seg_lit;
  unsigned page,detail_id;int width,height;
  unsigned long key,chart_key; /* rebuild / chart refresh only when these change */
  int needle_value[2];
+ char fps_text[16];
+ float needle_shown[2];
+ unsigned ease; /* 1: needles glide every frame; 0: jump to each sample (slow renderer) */ /* eased needle position, value units */
 } N57Ui;
 int n57_ui_init(N57Ui *ui,int width,int height);
 void n57_ui_update(N57Ui *ui,const N57Model *model,uint32_t now);
+void n57_ui_fps(N57Ui *ui,unsigned tenths); /* measured overlay frame rate x10 */
 void n57_ui_finish(N57Ui *ui);
 #endif

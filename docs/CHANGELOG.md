@@ -1,11 +1,40 @@
 # Changelog
 
-The USB ZIP contains 90 separate `.profile` files in `plugins/n57-monitor/`. The 85 E/F definitions are also embedded. The extra D71N47A0 and MSV70 variants use a `candidate-` prefix to prevent filename collisions. External telemetry overrides still require an exact identity match.
+Versions follow `N57_VERSION` in `include/n57/core.h`.
 
-The D73N57B0 dde.profile includes the original 1A80 response. Its measurement definitions were checked offline. Published profiles use `verified 1`. Built-ins require a matching ECU selector. External telemetry overrides still require the exact identity. The v1 identification probe has no telemetry jobs. Vehicle validation remains pending.
+## 0.5.0 - Racing look, layouts, petrol engines, 30 FPS
 
-Versions are those of `N57_VERSION` in `include/n57/core.h`. An entry describes code changes, not car
-validation: see [validation](validation.md).
+**Look**
+- Full-screen data: no header. ECU identity lives on the Diagnostics page; a status bar appears above the
+  tabs only for alerts, missing data and on Diagnostics.
+- Racing style: carbon black, white figures, red highlights and needles, square panels with a coloured
+  top edge per value type, captions in capitals.
+- Four Driving layouts: gauges, digital with shift lights, bars and minimal. Up/down on the Driving page
+  or the Settings row switch them; the choice is saved (settings version 3).
+- RPM shift lights: 24 segments filling green, yellow and red.
+
+**Performance**
+- 30 FPS: LVGL refresh every 33 ms (SDK default 66 ms), widgets updated at the same rate.
+- LVGL direct mode: drawing goes straight into the presented frame, no intermediate buffer or copy.
+- Flat fills instead of gradients; static LVGL built with `-O2` for SH4.
+- Gauge needles glide between samples and repaint only their own area; gliding switches off while the
+  average frame takes longer than 40 ms and back on below 25 ms.
+- Collector runs due jobs back to back and sleeps only when idle.
+- `perf:` line in the plugin log every 5 s (fps, render, present, update, pixels per frame).
+
+**Engines**
+- Six petrol values: ignition advance, lambda bank 1 and 2, throttle, wastegate duty, low-pressure fuel.
+  Petrol engines show the **Petrol** page in place of DPF.
+- 31 petrol profiles regenerated: MSD80/MSD81 (N54, N53) from 10 to 16 values; MSD87, MEVD17, N55, S55,
+  N63TU and S63TU also gain oil temperature, manifold and barometric pressure.
+- Profile generator reads Bosch UDS DMEs through `STATUS_BLOCK_LESEN` (dynamic block F303).
+- KWP ECU selection uses the nearest lower diagnostic index of a known variant, as the EDIABAS group file
+  does: N54 MSD80 and MSD81 with newer software are recognised.
+- Signal sets are 64-bit masks (`N57Mask`, wire `%llx`); host tests build as C99.
+
+**Build**
+- `--sh4 --dev` also packages against a CFW SDK other than the locked revision; the receipt records
+  `cfw_sdk: unpinned-development`. The LVGL contract is always enforced.
 
 ## 0.4.0 - BMW CIC Live Monitor
 

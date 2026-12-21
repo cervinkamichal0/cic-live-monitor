@@ -18,6 +18,9 @@ const N57Definition n57_definition[N57_SIGNALS] = {
  {"Correccion 1","mg/ciclo",-20,20,2000}, {"Correccion 2","mg/ciclo",-20,20,2000},
  {"Correccion 3","mg/ciclo",-20,20,2000}, {"Correccion 4","mg/ciclo",-20,20,2000},
  {"Correccion 5","mg/ciclo",-20,20,2000}, {"Correccion 6","mg/ciclo",-20,20,2000},
+ {"Avance encendido","deg",-40,70,2000}, {"Lambda banco 1","",0,16,2000},
+ {"Lambda banco 2","",0,16,2000}, {"Mariposa","%",-5,110,2000},
+ {"Wastegate","%",0,100,2000}, {"Baja presion gasolina","bar",0,12,2000},
  {"Turbo relativo","bar",-1,4,2000}, {"Potencia estimada","kW",-200,600,2000}
 };
 
@@ -27,7 +30,7 @@ void n57_init(N57Model *m, int demo)
  demo=0;
 #endif
  memset(m,0,sizeof *m);
- m->available=(1u<<N57_SIGNALS)-1u;
+ m->available=(N57_BIT(N57_SIGNALS)-1u)&~N57_PETROL_MASK; /* the demo is an N57 diesel */
  m->demo=demo!=0; m->units_cv=1;
  m->favorites[0]=N57_RPM; m->favorites[1]=N57_BOOST; m->favorites[2]=N57_OIL;
  strcpy(m->status,demo?"DEMO - sin conexion al vehiculo":"ECU sin identificar");
@@ -115,6 +118,11 @@ void n57_demo(N57Model *m,uint32_t now)
   case N57_ASH:v=32.8;break;
   case N57_REGEN_DISTANCE:v=246;break;
   case N57_PEDAL:v=100*load;break;
+  case N57_IGNITION:v=8+22*(1-load);break;
+  case N57_LAMBDA1:case N57_LAMBDA2:v=1.0-0.18*load;break;
+  case N57_THROTTLE:v=4+80*load;break;
+  case N57_WASTEGATE:v=12+70*load;break;
+  case N57_FUEL_LOW:v=5.0;break;
   default:if(i>=N57_CORR1 && i<=N57_CORR6)v=((int)i-22)*0.12;break;
   }
   if(i<N57_BOOST) n57_sample(m,i,v,now,N57_DEMO);
@@ -123,28 +131,28 @@ void n57_demo(N57Model *m,uint32_t now)
 }
 
 #endif
-#define HAS(id) (mask & (1u<<(id)))
+#define HAS(id) (mask & N57_BIT(id))
 unsigned n57_setting_visible(const N57Model *m,unsigned index)
 {
  static const unsigned alert[]={N57_COOLANT,N57_OIL,N57_BOOST};
- if(index==7)return 1;
+ if(index==7 || index==8)return 1;
  if(index==0)return !!(m->available & N57_BIT(N57_POWER));
  return index<4 || (index<7 && (m->available & N57_BIT(alert[index-4])));
 }
 unsigned n57_visible(const N57Model *m,unsigned page)
 {
- unsigned mask=m->available;
- if(page==N57_DPF)return !!(mask & N57_FILTER_MASK);
+ N57Mask mask=m->available;
+ if(page==N57_DPF)return !!(mask & (N57_FILTER_MASK|N57_PETROL_MASK));
  if(page==N57_ENGINE)return !!(mask & N57_ENGINE_MASK);
  if(page==N57_DRIVE)return !!(mask & N57_DRIVE_MASK);
  return page==N57_CHARTS?!!mask:1u;
 }
-void n57_available(N57Model *m,unsigned mask)
+void n57_available(N57Model *m,N57Mask mask)
 {
  unsigned i,j;
- mask&=(1u<<N57_BOOST)-1u;
- if(HAS(N57_MAP) && HAS(N57_BARO))mask|=1u<<N57_BOOST;
- if(HAS(N57_RPM) && HAS(N57_TORQUE))mask|=1u<<N57_POWER;
+ mask&=N57_READ_MASK;
+ if(HAS(N57_MAP) && HAS(N57_BARO))mask|=N57_BIT(N57_BOOST);
+ if(HAS(N57_RPM) && HAS(N57_TORQUE))mask|=N57_BIT(N57_POWER);
  if(m->available==mask)return;
  m->available=mask;m->history_count=m->history_head=m->detail=0;
  if(!n57_visible(m,m->page))m->page=N57_DIAG_PAGE;
@@ -182,6 +190,7 @@ int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
   if(m->page==N57_DIAG_PAGE) return m->live_only?N57_CMD_NONE:N57_CMD_DTC;
   if(m->page==N57_SETTINGS) {
    if(m->selected==7)m->secondary=!m->secondary;
+   else if(m->selected==8)m->layout=(m->layout+1u)%N57_LAYOUTS;
    else if(m->selected==0)m->units_cv=!m->units_cv;
    else if(m->selected==1)return N57_CMD_LOG;
    else if(m->selected==2)return N57_CMD_EXPORT;
@@ -198,10 +207,13 @@ int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
   if(next<min)next=0;
   if(next>max)next=max;
   m->limits[at]=next;
+ }else if(m->page==N57_DRIVE && !m->detail && (key==9 || key==10)) {
+  /* Driving page: up/down switch the presentation */
+  m->layout=(m->layout+(key==10?1u:N57_LAYOUTS-1u))%N57_LAYOUTS;
  }else if(key==9 || key==10) {
-  count=m->page==N57_SETTINGS?8u:(unsigned)N57_SIGNALS;
+  count=m->page==N57_SETTINGS?N57_SETTINGS_ITEMS:(unsigned)N57_SIGNALS;
   do {m->selected=(m->selected+(key==10?1u:count-1u))%count;}
-  while(count==8u?!n57_setting_visible(m,m->selected):(m->available && !(m->available>>m->selected&1u)));
+  while(m->page==N57_SETTINGS?!n57_setting_visible(m,m->selected):(m->available && !(m->available>>m->selected&1u)));
  } else if(m->detail && (key==11 || key==12)) {
   if(key==12){m->favorites[m->favorite_slot]=m->selected;m->favorite_slot=(m->favorite_slot+1u)%3u;}
   else m->favorite_slot=(m->favorite_slot+2u)%3u;
@@ -217,15 +229,16 @@ int n57_key(N57Model *m,unsigned key,unsigned steps,unsigned pressed)
  return N57_CMD_NONE;
 }
 
-unsigned n57_needed(const N57Model *m)
+N57Mask n57_needed(const N57Model *m)
 {
  static const unsigned drive[]={N57_RPM,N57_BOOST,N57_POWER,N57_TORQUE,N57_OIL,N57_COOLANT};
  static const unsigned engine[]={N57_MAP,N57_BOOST_TARGET,N57_RAIL,N57_RAIL_TARGET,N57_IAT,N57_MAF,N57_INJECTION,N57_PEDAL,
   N57_CORR1,N57_CORR2,N57_CORR3,N57_CORR4,N57_CORR5,N57_CORR6};
- static const unsigned dpf[]={N57_REGEN,N57_SOOT,N57_ASH,N57_DPF_DIFF,N57_EGT,N57_EGT_DPF,N57_REGEN_DISTANCE};
+ static const unsigned dpf[]={N57_REGEN,N57_SOOT,N57_ASH,N57_DPF_DIFF,N57_EGT,N57_EGT_DPF,N57_REGEN_DISTANCE,
+  N57_IGNITION,N57_LAMBDA1,N57_LAMBDA2,N57_THROTTLE,N57_WASTEGATE,N57_FUEL_LOW};
  static const unsigned alert[]={N57_COOLANT,N57_OIL,N57_BOOST};
- unsigned mask=0,i;
-#define NEED(id) mask|=1u<<(id)
+ N57Mask mask=0;unsigned i;
+#define NEED(id) mask|=N57_BIT(id)
  switch(m->page){
  case N57_DRIVE:for(i=0;i<sizeof drive/sizeof *drive;i++)NEED(drive[i]);break;
  case N57_ENGINE:for(i=0;i<sizeof engine/sizeof *engine;i++)NEED(engine[i]);break;
@@ -234,10 +247,10 @@ unsigned n57_needed(const N57Model *m)
  default:break; /* Diagnosis and Settings show no live values */
  }
  for(i=0;i<3;i++)if(m->limits[i]>0)NEED(alert[i]);
- if(mask&(1u<<N57_BOOST)){NEED(N57_MAP);NEED(N57_BARO);}
- if(mask&(1u<<N57_POWER)){NEED(N57_RPM);NEED(N57_TORQUE);}
+ if(mask&N57_BIT(N57_BOOST)){NEED(N57_MAP);NEED(N57_BARO);}
+ if(mask&N57_BIT(N57_POWER)){NEED(N57_RPM);NEED(N57_TORQUE);}
 #undef NEED
- return mask&m->available&((1u<<N57_BOOST)-1u); /* derived signals are never read from the ECU */
+ return mask&m->available&N57_READ_MASK; /* derived signals are never read from the ECU */
 }
 
 unsigned n57_interval(unsigned id,unsigned page)

@@ -28,14 +28,19 @@ python tools/build.py --host-test
 | Processes (Linux only) | `test_linux_runtime.py` |
 | Package and dependency gates | `test_build.py` |
 
-POSIX-only tests are skipped on Windows. A host run does not prove behaviour on QNX or in the car.
+POSIX-only tests are skipped on Windows. The UI test writes every page and layout to `out/preview/`
+as PNG; the images in `docs/images` come from there.
 
 ## SH4 package
 
 ```powershell
 python tools/build.py --sh4
-python tools/verify_package.py out/bmw-cic-live-monitor-0.4.0-cfw.zip
+python tools/verify_package.py out/bmw-cic-live-monitor-0.5.0-cfw.zip
 ```
+
+`--sh4 --dev` builds the same package against a CFW SDK other than the locked revision (for example a
+local framework checkout). The LVGL contract is still enforced and the receipt records
+`cfw_sdk: unpinned-development`.
 
 The ZIP holds the native adapter, `n57-collect`, `n57-render`, `n57-restore`, `plugin.ini`, the
 dependency lock, the LVGL licence and a build receipt. LVGL 8.3.11 is linked into `n57-render`; the CFW
@@ -52,7 +57,7 @@ profile:
 ```powershell
 python tools/dtc_catalog.py C:/EDIABAS/ECU/D73N57B0.prg private/diagnosis/dtc.h
 python tools/build.py --sh4 --private-profile private/diagnosis/dde.profile
-python tools/verify_package.py out/bmw-cic-live-monitor-0.4.0-private.zip
+python tools/verify_package.py out/bmw-cic-live-monitor-0.5.0-private.zip
 ```
 
 The private ZIP adds `dde.profile` and compiles the `D73N57B0` fault tables into the collector. Do not
@@ -63,7 +68,7 @@ distribute it. Both packages include the E/F live-data catalog.
 - Demo mode, V850 / node checks, passive MOST capture, identification probes and wire dumps are excluded
   from the production SH4 build (`N57_PRODUCTION`).
 - The public package excludes EdiabasLib, PRGs, private profiles and test executables.
-- The receipt revision must equal the SDK lock.
+- The receipt revision equals the SDK lock, or is marked `unpinned-development`.
 
 ## Install in the car
 

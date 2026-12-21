@@ -58,7 +58,7 @@ static void publish(int fd,const char *to,const N57Model *m,const char *status,
   else if(slot<N57_BOOST)n57_wire_sample(b,sizeof b,slot,&m->sample[slot]);
   else if(slot==N57_BOOST)snprintf(b,sizeof b,"N57/1 T %.95s",status);
   else if(slot==N57_BOOST+1 && !m->available)snprintf(b,sizeof b,"N57/1 I %.95s",identity);
-  else if(slot==N57_BOOST+1)snprintf(b,sizeof b,"N57/1 CAP %x %u %u %.95s",m->available,m->secondary,m->live_only,identity);
+  else if(slot==N57_BOOST+1)snprintf(b,sizeof b,"N57/1 CAP %llx %u %u %.95s",(unsigned long long)m->available,m->secondary,m->live_only,identity);
   else if(slot==N57_BOOST+2)snprintf(b,sizeof b,"N57/1 LOGSTATE %u %u",m->logging,m->log_error);
   else {
    unsigned at=slot-N57_BOOST-3;
@@ -113,7 +113,7 @@ int main(int argc,char **argv)
  N57Session diag;
  char path[448],ui[96],ctl[96],logdir[448],packet[N57_WIRE_MAX],status[96],identity[96];
  uint32_t now,last_log=0,last_id=0,due[N57_PROFILE_READS],dtc_generation=0;
- unsigned page=0,need=0xffffffffu,ready=0,valid_profile=0,next=0,cursor=0,failures=0;
+ N57Mask need=~(N57Mask)0;unsigned page=0,ready=0,valid_profile=0,next=0,cursor=0,failures=0;
  int fd,probe_only,demo,ioc_check,attempted=0,automatic=0;
  unsigned long parent;char *end;
 #ifdef N57_PRODUCTION
@@ -180,13 +180,13 @@ int main(int argc,char **argv)
 #endif
  fprintf(stderr,"collector %s profile=%s valid=%u status=%s\n",argv[4],demo || ioc_check?"-":path,valid_profile,status);
  while(!stopped && (unsigned long)getppid()==parent){
-  int n;now=n57_now();
+  int n,worked=0;now=n57_now();
   while((n=n57_ipc_recv(fd,packet,sizeof packet))>0 && !stopped && (unsigned long)getppid()==parent){
-   unsigned v,op,arg;int used=0;uint32_t id;
+   unsigned v,op,arg;unsigned long long wide;int used=0;uint32_t id;
    unsigned bank;
-   if(sscanf(packet,"N57/1 PAGE %u %x %u %n",&v,&arg,&bank,&used)==3 &&
+   if(sscanf(packet,"N57/1 PAGE %u %llx %u %n",&v,&wide,&bank,&used)==3 &&
       used && !packet[used] && v<N57_PAGES && bank<=1){
-    page=v;need=arg;
+    page=v;need=wide;
     if(!demo && !ioc_check && !probe_only && bank!=m.secondary){
      unsigned kwp=profile.version==3;
      n57_session_close(&diag);
@@ -199,7 +199,7 @@ int main(int argc,char **argv)
     }
     continue;
    }
-   if(sscanf(packet,"N57/1 PAGE %u %x %n",&v,&arg,&used)==2 && used && !packet[used] && v<N57_PAGES){page=v;need=arg;continue;}
+   if(sscanf(packet,"N57/1 PAGE %u %llx %n",&v,&wide,&used)==2 && used && !packet[used] && v<N57_PAGES){page=v;need=wide;continue;}
    n=n57_command_accept(&control,packet,&id,&op,&arg);if(n<0)continue;
    if(n==1 && !ioc_check){
     if(op==N57_OP_LOG){
@@ -288,7 +288,7 @@ int main(int argc,char **argv)
       for(i=0;i<N57_BOOST;i++)m.sample[i].quality=N57_REJECTED;
       strcpy(status,"Trabajo ECU rechazado / reintentando identificacion");
      }
-     break;
+     worked=1;break;
     }
    }
   }
@@ -298,7 +298,8 @@ int main(int argc,char **argv)
    if(n57_log_write(&log,&m,now)){m.logging=0;m.log_error=1;strcpy(status,"Registro detenido: almacenamiento no disponible");}
    last_log=now;
   }
-  n57_sleep(20);
+  /* Back-to-back jobs while any is due; idle polling otherwise. */
+  n57_sleep(worked?2u:20u);
  }
  n57_session_close(&diag);n57_log_close(&log);n57_ipc_close(fd,ctl);return 0;
 }
