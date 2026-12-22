@@ -184,7 +184,7 @@ static void meter(N57Ui *u,unsigned index,unsigned signal,int x,int y,int size,i
  {lv_obj_t *l=label(u->screen,signal==N57_RPM?"RPM":"TURBO / BAR",x+10,y+size*3/5+49,size-20,&lv_font_montserrat_14,MUTED);
  lv_obj_set_style_text_align(l,LV_TEXT_ALIGN_CENTER,0);}
 }
-static void build(N57Ui *u,const N57Model *m)
+static void build_page(N57Ui *u,const N57Model *m)
 {
  int w=u->width,h=u->height,top=8,bottom=h-50;unsigned i,tabs=0,tab=0;
  lv_obj_clean(u->screen);memset(u->values,0,sizeof u->values);memset(u->gauge,0,sizeof u->gauge);
@@ -305,8 +305,13 @@ static void build(N57Ui *u,const N57Model *m)
   label(p,meta,20,182,w-88,&lv_font_montserrat_14,MUTED);
   label(p,"Arriba/abajo: indicador   Der: asignar favorito   Izq: cambiar hueco",20,bottom-top-67,w-88,&lv_font_montserrat_14,MUTED);
  }
+}
+/* build_page may return early; the status pill always exists, n57_ui_update relies on it. */
+static void build(N57Ui *u,const N57Model *m)
+{
+ build_page(u,m);
  /* Status pill above the tabs: only for alerts, missing data and on Diagnosis. */
- u->status=label(u->screen,m->status,w/2-320,bottom-34,640,&lv_font_montserrat_14,TEXT);
+ u->status=label(u->screen,m->status,u->width/2-320,u->height-84,640,&lv_font_montserrat_14,TEXT);
  lv_obj_set_style_text_align(u->status,LV_TEXT_ALIGN_CENTER,0);
  lv_obj_set_style_bg_color(u->status,lv_color_hex(PANEL2),0);lv_obj_set_style_bg_opa(u->status,LV_OPA_COVER,0);
  lv_obj_set_style_border_color(u->status,lv_color_hex(EDGE),0);lv_obj_set_style_border_width(u->status,1,0);

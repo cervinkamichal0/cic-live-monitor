@@ -2,6 +2,13 @@
 
 Versions follow `N57_VERSION` in `include/n57/core.h`.
 
+## 0.5.3 - Fix the crash before the ECU is identified
+
+- Fixes the graphics process closing about two seconds after opening the app, on every car, from 0.5.0 to
+  0.5.2: the page shown until the ECU is identified had no status label.
+- Diagnosis instances are tried in the order the CIC offers them. A CIC without F7 (F10) goes straight to FA,
+  for KWP and UDS, and the instance that answered is tried first after a lost connection.
+
 ## 0.5.2 - Start on CFW older than the build SDK
 
 - Fixes "Update CFW: missing graphics, keys or focus" on CFW versions before 0.9.1. The module compared the

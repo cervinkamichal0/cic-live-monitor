@@ -100,6 +100,16 @@ const CicFwGfxV1 *cicfw_gfx_query(void){return &api;}
             try:os.kill(pid,signal.SIGKILL)
             except ProcessLookupError:pass
 
+    def test_renderer_stays_alive_before_identification(self):
+        self.build_renderer()
+        session=self.out/'waiting';session.mkdir()
+        with subprocess.Popen([str(self.out/'n57-render'),str(session),str(session),str(self.out/'fake-gfx.so'),
+                               '--real',str(os.getpid())],stderr=subprocess.PIPE) as proc:
+            time.sleep(1.5)
+            self.assertIsNone(proc.poll(),'renderer ended while no ECU was identified')
+            proc.terminate();log=proc.communicate(timeout=5)[1]
+        self.assertIn(b'shown=1 error=0',log)
+
     def test_backpressure_recovers_snapshots_and_commands_are_deduplicated(self):
         session=self.out/'pressure';session.mkdir();data=self.out/'pressure-data';data.mkdir()
         ui=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM);ui.bind(str(session/'ui'));ui.settimeout(.2)
@@ -113,8 +123,8 @@ const CicFwGfxV1 *cicfw_gfx_query(void){return &api;}
                 kinds.add(parts[1])
                 if parts[1] in ('S','X'):seen.add(int(parts[2]))
                 if parts[1]=='P':seen.update((0,5))
-            self.assertEqual(seen,set(range(26)))
-            self.assertTrue({'T','I','LOGSTATE'}<=kinds)
+            self.assertEqual(seen,set(range(32)))
+            self.assertTrue({'T','CAP','LOGSTATE'}<=kinds)
             self.assertIn('P',kinds,'paired acquisition was split by publication/backpressure')
             for command in (b'N57/1 C 1 LOG 1',b'N57/1 C 2 DTC'):
                 ack=command.split()[2];deadline=time.monotonic()+3

@@ -125,6 +125,24 @@ int main(int argc,char **argv){
  assert(ui.values[N57_IAT] && !ui.values[N57_CORR6]);
  m.page=N57_CHARTS;n57_available(&m,N57_BIT(N57_RPM));
  n57_ui_update(&ui,&m,0);assert(ui.series[0] && !ui.series[1] && !ui.series[2]);
+ {/* As the renderer starts: a new screen with no ECU identified yet, then identified and lost again. */
+  N57Ui fresh;unsigned es,stage,l;
+  static const N57Mask masks[]={0,N57_BIT(N57_RPM)|N57_BIT(N57_COOLANT),0};
+  for(es=0;es<2;es++)for(page=0;page<N57_PAGES;page++){
+   assert(n57_ui_init(&fresh,(int)width,(int)height)==0);
+   n57_init(&m,0);n57_available(&m,0);m.live_only=1;m.spanish=es;
+   if(page)m.page=page;             /* page 0: whatever page the model starts on */
+   strcpy(m.status,"Identificando ECU");
+   for(stage=0;stage<3;stage++)for(l=0;l<N57_LAYOUTS;l++){
+    n57_available(&m,masks[stage]);m.layout=l;if(page)m.page=page;
+    n57_ui_update(&fresh,&m,1000);lv_refr_now(display);
+    assert(fresh.status && lv_obj_get_screen(fresh.status)==fresh.screen);
+    assert(has_text(fresh.screen,es?"Identificando ECU":"Identifying ECU"));
+   }
+   if(!page && es==0){snprintf(name,sizeof name,"out/preview/start-%u.ppm",width);image(name);}
+   n57_ui_finish(&fresh);
+  }
+ }
  n57_ui_finish(&ui);lv_disp_remove(display);free(pixels);
  puts("ui: real LVGL, six views, demo label, current/stale data, bounds OK");return 0;
 }
