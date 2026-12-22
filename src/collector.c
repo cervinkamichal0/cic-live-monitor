@@ -30,6 +30,7 @@ static int identify(N57Session *s,const N57Profile *p,N57Response *r)
 {
  static const unsigned char req[]={0x22,0xf1,0x50},pre[]={0x62,0xf1,0x50};
  static const unsigned char kreq[]={0x1a,0x80},kpre[]={0x5a,0x80};
+ int rc;
  if(p->version==3){ /* KWP DDE over MOIP 06/<tester> (F7 reaches PT-CAN). */
   fprintf(stderr,"[collector %lu] identify via MOIP 06/%02X KWP 1A80 DDE=%02X\n",
           (unsigned long)n57_now(),p->tester,p->target);
@@ -37,11 +38,31 @@ static int identify(N57Session *s,const N57Profile *p,N57Response *r)
   if(!s->opened && n57_session_open_moip(s,p->target,p->tester))return -1;
   return n57_session_query(s,kreq,2,kpre,2,r);
  }
- fprintf(stderr,"[collector %lu] identify via HSFZ localhost:6801 TAS=F0 DDE=%02X tester=%02X\n",
-         (unsigned long)n57_now(),p->target,p->tester);
- memset(r,0,sizeof *r);
- if(!s->opened && n57_session_open_tas(s,6801,p->target,p->tester))return -1;
- return n57_session_query(s,req,3,pre,3,r);
+ /* UDS DDE (F-series): HSFZ 6801 never reaches CAN, so use MOIP and try each
+    tester route. 22 F150 binds the profile; 22 F18C (serial) only proves the
+    route when F150 stays silent and leaves the identity unverified. */
+ {
+  static const unsigned char testers[]={0xf7,0xfa,0xf4};
+  static const unsigned char sreq[]={0x22,0xf1,0x8c},spre[]={0x62,0xf1,0x8c};
+  unsigned t;rc=-1;
+  for(t=0;t<sizeof testers;t++){
+   N57Response serial;int src;
+   if(s->opened && s->tester!=testers[t])n57_session_close(s);
+   fprintf(stderr,"[collector %lu] identify via MOIP 06/%02X UDS 22F150 DDE=%02X\n",
+           (unsigned long)n57_now(),testers[t],p->target);
+   memset(r,0,sizeof *r);
+   if(!s->opened && n57_session_open_moip(s,p->target,testers[t])){rc=-1;continue;}
+   rc=n57_session_query(s,req,3,pre,3,r);
+   diag_result("identify UDS 22F150",rc,r);
+   if(!rc)return 0;
+   if(!s->opened && n57_session_open_moip(s,p->target,testers[t]))continue;
+   memset(&serial,0,sizeof serial);
+   src=n57_session_query(s,sreq,3,spre,3,&serial);
+   diag_result("identify UDS 22F18C",src,&serial);
+   if(!src)trace("UDS F18C serial",serial.bytes,serial.size);
+  }
+  return rc;
+ }
 }
 /* Resume after EAGAIN. Snapshots repair dropped values/status/results. */
 static void publish(int fd,const char *to,const N57Model *m,const char *status,
@@ -263,11 +284,13 @@ int main(int argc,char **argv)
    else strcpy(status,"Error de conexion o respuesta invalida / ver log CFW");
   }else if(ready && !probe_only){
    unsigned checked;
+   /* Export-only channels are read just while the CSV log runs. */
+   N57Mask readable=m.available|(m.logging?N57_EXPORT_MASK:0);
    for(checked=0;checked<profile.job_count;checked++){
     unsigned at=(next+checked)%profile.job_count,i,interval=0xffffffffu;
     /* Read only what is on screen; with the CSV log on every signal is recorded. */
     for(i=0;i<profile.count;i++)if(profile.reads[i].job==at &&
-       (m.available & N57_BIT(profile.reads[i].signal)) && (m.logging || (need & N57_BIT(profile.reads[i].signal)))){
+       (readable & N57_BIT(profile.reads[i].signal)) && (m.logging || (need & N57_BIT(profile.reads[i].signal)))){
      unsigned ms=n57_interval(profile.reads[i].signal,page);if(ms<interval)interval=ms;
     }
     if(interval!=0xffffffffu && (uint32_t)(now-due[at])>=interval){
@@ -275,7 +298,7 @@ int main(int argc,char **argv)
      memset(&response,0,sizeof response);
      r=n57_job_read(&diag,&profile,at,values,&response);
      due[at]=n57_now();next=(at+1u)%profile.job_count;
-     for(i=0;i<profile.count;i++)if(profile.reads[i].job==at && !r && (m.available>>profile.reads[i].signal&1u))
+     for(i=0;i<profile.count;i++)if(profile.reads[i].job==at && !r && (readable>>profile.reads[i].signal&1u))
       n57_sample(&m,profile.reads[i].signal,values[i],due[at],N57_DIAG);
      failures=r?failures+1u:0u;
      if(r && failures<3u){

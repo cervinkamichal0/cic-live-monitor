@@ -77,7 +77,9 @@ static v1 identification candidate with `verified 1` and `evidence identificatio
 
 The built-in catalog in `profiles/ef.inc` matches the ECU address, protocol and BMW
 identifier before selecting live-data jobs. KWP uses the diagnostic index and variant,
-UDS uses the F150 index. Unknown identifiers stop live polling. External profiles
+UDS uses the F150 index, requested over MOIP through testers F7, FA and F4 in turn. When F150
+gets no answer, `22 F18C` (ECU serial) is requested and logged to show whether the route reaches the
+ECU; it never verifies an identity. Unknown identifiers stop live polling. External profiles
 require an exact identity match. Fault reads require a separate verified definition.
 
 ## Generating a profile
@@ -157,6 +159,5 @@ The first route tried was HSFZ on the local port 6801 (the ENET gateway), then a
 carrier wrapping UDS in `31 01 0F 0B`. In the car only the HSFZ ACK ever arrived. Reverse engineering of
 HmiMain showed that the stock router instance does not forward local testers to CAN. MOIP, the service the
 CIC's own diagnosis clients use, did reach the ECUs; that is the transport in use since 0.3.0. The collector
-picks the transport from the profile version: **v3 uses MOIP**, v1 and v2 still use the old HSFZ/Tester
-Assistant path in `src/transport.c`, kept for host tests and the UDS candidate. Only v3 profiles are
-meant for the car.
+picks the transport from the profile version: **v3 (KWP) uses MOIP**. Since 0.5.1 UDS identification
+(v2) also uses MOIP. The HSFZ/Tester Assistant path in `src/transport.c` is kept for host tests.

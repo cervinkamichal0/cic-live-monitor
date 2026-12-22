@@ -56,9 +56,10 @@ for alerts.
 
 | Family | ECUs | Values |
 | --- | --- | --- |
-| N57 diesel | D73N57 A0 to E0 | 24 to 26: boost, rail, injection, cylinder corrections, full DPF |
-| N47 / B37 / B47 diesel | D70 to D75 | 24, full DPF |
-| M57 / M47 diesel | DDE 5, DDE 6 | 9 to 17 |
+| N57 diesel | D73N57 A0 to E0 | 25 to 27: boost, rail, injection, cylinder corrections, full DPF |
+| N47 / B37 / B47 diesel | D70 to D75 | 24 to 25, full DPF |
+| M57 / M47 diesel | DDE 6 | 21 to 23, incl. cylinder corrections (smooth-running control) |
+| M57 / M47 diesel | DDE 5 | 9 to 15 |
 | N54 / N53 petrol | MSD80, MSD81 | 16, incl. ignition, lambda per bank, wastegate, low-pressure fuel |
 | N54 / N55 F series | MSD87, N55 | 11 to 12 |
 | N20 / N13 / N63 / S55 / S63 | MEVD17, N63TU, S55, S63TU, MSD85 | 9 to 11 |
@@ -68,6 +69,36 @@ The full list is in the [ECU inventory](profiles/ef/inventario.csv) and the
 [signal coverage](profiles/ef/coverage.json). Each [profile](profiles/ef) is a readable text file:
 jobs, byte positions and scales. A profile placed in the app's data folder overrides the built-in one
 for an exact ECU identity.
+
+Cylinder corrections are the smooth-running quantity correction per physical cylinder, in mg per
+stroke with sign, as INPA and ISTA show them.
+
+## CSV log
+
+With CSV logging on, every value the profile provides is written to a session file, and **Export logs
+to USB** copies the sessions to `N57_EXPORT/` on the stick. Columns: `time_ms,signal,value,unit,source,quality`.
+`signal` is the index below; an empty value with quality 0 means no valid reading at that moment.
+
+| Index | Value | Index | Value |
+| --- | --- | --- | --- |
+| 0 | RPM | 18 | Distance since regeneration |
+| 1 | Coolant | 19 | Accelerator pedal |
+| 2 | Oil | 20 to 25 | Cylinder corrections 1 to 6 |
+| 3 | Intake manifold absolute pressure | 26 | Ignition advance |
+| 4 | Atmospheric pressure | 27, 28 | Lambda bank 1, bank 2 |
+| 5 | Engine torque | 29 | Throttle |
+| 6 | Boost target (absolute) | 30 | Wastegate |
+| 7, 8 | Rail pressure, rail target | 31 | Low-pressure fuel |
+| 9 | Intake air temperature | 32 | Boost (relative, derived) |
+| 10 | Air mass flow | 33 | Estimated power (derived) |
+| 11 | Injection quantity | 34 | DPF pressure drop, filtered (CSV only) |
+| 12, 13 | Exhaust temperature, DPF inlet temperature | 35 | DPF pressure drop, uncorrected (CSV only) |
+| 14 | DPF pressure drop (corrected, as INPA/ISTA) | | |
+| 15, 16 | Soot mass, ash mass | | |
+| 17 | Regeneration active | | |
+
+Values 34 and 35 are read only while logging and never appear on screen. Pressures are in hPa
+(1 hPa = 1 mbar).
 
 ## Installation
 
@@ -96,7 +127,8 @@ oil and boost alerts, primary or secondary ECU on dual-controller engines, Drivi
 <p align="center"><img src="docs/images/moip-route.svg" width="90%" alt="Route from the monitor through the CIC diagnosis service to the engine ECU"></p>
 
 The monitor uses the CIC's own diagnosis service to talk to the engine ECU over the car's buses, the
-same route the CIC uses for its built-in vehicle checks. It reads only the values on screen, so the
+same route the CIC uses for its built-in vehicle checks. KWP engine ECUs are identified with `1A 80`
+through tester F7; UDS engine ECUs with `22 F150` through testers F7, FA and F4 in turn. It reads only the values on screen, so the
 visible page refreshes as fast as the ECU answers. Rendering runs in its own process with LVGL and
 presents frames through the CFW graphics layer.
 

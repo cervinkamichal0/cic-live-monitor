@@ -2,6 +2,17 @@
 
 Versions follow `N57_VERSION` in `include/n57/core.h`.
 
+## 0.5.1 - UDS identification over MOIP
+
+- UDS engine ECUs (F-series, e.g. D73N57E0) are identified over MOIP instead of the local HSFZ router,
+  which does not reach the CAN buses. Testers F7, FA and F4 are tried in turn.
+- `22 F150` binds the profile. When it gets no answer, `22 F18C` (ECU serial) is requested and logged to
+  show whether the route reaches the ECU; the identity stays unverified.
+- DDE6 (M57N2, EDC16: D60M57A0/D0, D62M57A0/B0) and D60M47A0, D63MM670/SM670: per-cylinder smooth-running
+  quantity correction (`InjVlv_qFBCCyl`, KWP `2C10 177A..177F`, mg/stroke, signed) on the corrections page.
+- CSV export: signals 34 (filtered DPF pressure drop, `Exh_pFltPPFltDiff`) and 35 (uncorrected,
+  `Exh_pPFltDiff`) in hPa for DDE7.x. Read only while logging; not shown on screen.
+
 ## 0.5.0 - Racing look, layouts, petrol engines, faster rendering
 
 **Look**

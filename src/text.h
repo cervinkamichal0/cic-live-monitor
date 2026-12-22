@@ -101,6 +101,8 @@ static const struct {const char *es,*en;} translations[]={
     {"Circuito abierto","Open circuit"},
     {"Presion ambiente","Ambient pressure"},
     {"Diferencial DPF","DPF pressure drop"},
+    {"Diferencial DPF filtrado","DPF pressure drop filtered"},
+    {"Diferencial DPF sin corregir","DPF pressure drop uncorrected"},
     {"Rail max. 10 ms","Peak rail pressure 10 ms"},
     {"Turbo relativo","Boost (gauge)"},
     {"Rail objetivo","Target rail pressure"},

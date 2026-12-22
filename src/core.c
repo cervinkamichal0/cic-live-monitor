@@ -21,7 +21,8 @@ const N57Definition n57_definition[N57_SIGNALS] = {
  {"Avance encendido","deg",-40,70,2000}, {"Lambda banco 1","",0,16,2000},
  {"Lambda banco 2","",0,16,2000}, {"Mariposa","%",-5,110,2000},
  {"Wastegate","%",0,100,2000}, {"Baja presion gasolina","bar",0,12,2000},
- {"Turbo relativo","bar",-1,4,2000}, {"Potencia estimada","kW",-200,600,2000}
+ {"Turbo relativo","bar",-1,4,2000}, {"Potencia estimada","kW",-200,600,2000},
+ {"Diferencial DPF filtrado","hPa",-20,1000,15000}, {"Diferencial DPF sin corregir","hPa",-20,1000,15000}
 };
 
 void n57_init(N57Model *m, int demo)
@@ -30,7 +31,7 @@ void n57_init(N57Model *m, int demo)
  demo=0;
 #endif
  memset(m,0,sizeof *m);
- m->available=(N57_BIT(N57_SIGNALS)-1u)&~N57_PETROL_MASK; /* the demo is an N57 diesel */
+ m->available=(N57_BIT(N57_SIGNALS)-1u)&~N57_PETROL_MASK&~N57_EXPORT_MASK; /* the demo is an N57 diesel */
  m->demo=demo!=0; m->units_cv=1;
  m->favorites[0]=N57_RPM; m->favorites[1]=N57_BOOST; m->favorites[2]=N57_OIL;
  strcpy(m->status,demo?"DEMO - sin conexion al vehiculo":"ECU sin identificar");

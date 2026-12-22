@@ -127,7 +127,7 @@ static int profile_parse(FILE *f,const char *text,N57Profile *p,char *error,size
     memcpy(p->jobs[p->job_count].read.request,r->request,r->size);memcpy(p->jobs[p->job_count].read.prefix,r->prefix,r->prefix_size);
     ++p->job_count;
    }
-   if(!used || line[used] || r->signal>=N57_BOOST || (seen&N57_BIT(r->signal)) ||
+   if(!used || line[used] || !N57_READABLE(r->signal) || (seen&N57_BIT(r->signal)) ||
     !r->width || r->width>4 || r->offset>N57_DIAG_BYTES || r->width>N57_DIAG_BYTES-r->offset ||
     r->offset<r->prefix_size || r->little>1 || r->is_signed>1 || !isfinite(r->scale) || !isfinite(r->add) || r->scale==0){bad=1;break;}
    seen|=N57_BIT(r->signal);++p->count;
@@ -183,7 +183,7 @@ int n57_decode(const N57Read *r,const unsigned char *bytes,unsigned size,double 
  if(r->bit_mask)decoded=(raw&r->bit_mask)?1.0:0.0;
  else if(r->is_signed && (raw&(1u<<(r->width*8-1))))decoded-=pow(2.0,(double)(r->width*8));
  decoded=decoded*r->scale+r->add;
- if(!isfinite(decoded) || r->signal>=N57_BOOST || decoded<n57_definition[r->signal].min ||
+ if(!isfinite(decoded) || !N57_READABLE(r->signal) || decoded<n57_definition[r->signal].min ||
     decoded>n57_definition[r->signal].max)return -1;
  *value=decoded;return 0;
 }

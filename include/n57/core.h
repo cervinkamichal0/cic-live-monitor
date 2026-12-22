@@ -2,7 +2,7 @@
 #define N57_CORE_H
 #include <stddef.h>
 #include <stdint.h>
-#define N57_VERSION "0.5.0"
+#define N57_VERSION "0.5.1"
 #define N57_HISTORY 301
 #define N57_PAGES 6
 #define N57_LAYOUTS 4 /* Driving page: gauges, digital, bars, minimal */
@@ -15,7 +15,9 @@ enum N57Signal {
  N57_ASH, N57_REGEN, N57_REGEN_DISTANCE, N57_PEDAL,
  N57_CORR1, N57_CORR2, N57_CORR3, N57_CORR4, N57_CORR5, N57_CORR6,
  N57_IGNITION, N57_LAMBDA1, N57_LAMBDA2, N57_THROTTLE, N57_WASTEGATE, N57_FUEL_LOW,
- N57_BOOST, N57_POWER, N57_SIGNALS
+ N57_BOOST, N57_POWER,
+ /* CSV export only: never on screen, read only while logging. */
+ N57_DPF_DIFF_FLT, N57_DPF_DIFF_RAW, N57_SIGNALS
 };
 typedef unsigned long long N57Mask; /* one bit per signal: more than 32 signals */
 #define N57_BIT(id) ((N57Mask)1<<(id))
@@ -23,6 +25,9 @@ typedef unsigned long long N57Mask; /* one bit per signal: more than 32 signals 
 #define N57_FILTER_MASK N57_RANGE(N57_EGT_DPF,N57_PEDAL)
 #define N57_DRIVE_MASK (N57_RANGE(N57_RPM,N57_MAP)|N57_BIT(N57_TORQUE)|N57_BIT(N57_POWER)|N57_BIT(N57_BOOST))
 #define N57_ENGINE_MASK (N57_BIT(N57_MAP)|N57_RANGE(N57_BOOST_TARGET,N57_EGT)|N57_RANGE(N57_PEDAL,N57_IGNITION))
+#define N57_EXPORT_MASK N57_RANGE(N57_DPF_DIFF_FLT,N57_SIGNALS)
+/* Signals a profile may read: measured values and export-only channels, not derived ones. */
+#define N57_READABLE(id) ((id)<N57_BOOST || ((id)>=N57_DPF_DIFF_FLT && (id)<N57_SIGNALS))
 #define N57_PETROL_MASK N57_RANGE(N57_IGNITION,N57_BOOST) /* shown on the DPF page slot */
 #define N57_READ_MASK (N57_BIT(N57_BOOST)-1u) /* derived signals are never read */
 enum N57Quality { N57_MISSING, N57_VALID, N57_REJECTED };

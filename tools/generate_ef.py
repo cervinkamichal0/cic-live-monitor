@@ -37,13 +37,18 @@ RESULTS={'STAT_'+key+'_WERT':i for i,n in enumerate(NAMES) for key in n.split()}
 RESULTS.update({r:s for s,j,r,_ in SIGNALS})
 LABEL_MAP={l.upper():i for i,l in enumerate(LABELS) if i!=17}
 LABEL_MAP.update({'FBC_QDVTCYLPHYS_01_'+str(i):20+i for i in range(6)})
+# EDC16 (DDE6, M57N2): smooth-running (FBC) quantity correction per physical cylinder.
+LABEL_MAP.update({'INJVLV_QFBCCYL[%d]'%i:20+i for i in range(6)})
+# CSV export only (34, 35): filtered and uncorrected DPF pressure drop, to compare with ISTA.
+EXPORT_ONLY={'EXH_PFLTPPFLTDIFF':34,'EXH_PPFLTDIFF':35}
+LABEL_MAP.update(EXPORT_ONLY)
 WIDTH={'char':1,'int':2,'integer':2,'long':4,'byte':1,'word':2}
 OUT=BASE/'profiles'
 def factor(sig,unit):
     u=unit.lower().replace(' ','').replace('°','')
     if sig==0 and u in ('rpm','1/min','min-1','u/min'):return 1
     if sig in (1,2,9,12,13) and u in ('degc','c','gradc'):return 1
-    if sig in (3,4,6,14):return {'hpa':1,'mbar':1,'bar':1000,'kpa':10}.get(u)
+    if sig in (3,4,6,14,34,35):return {'hpa':1,'mbar':1,'bar':1000,'kpa':10}.get(u)
     if sig==5 and u=='nm':return 1
     if sig in (7,8):return {'bar':1,'hpa':.001,'mpa':10,'kpa':.01}.get(u)
     if sig==10:return {'kg/h':1/3.6,'g/s':1}.get(u)
@@ -74,7 +79,7 @@ def prefix(q):
     return '6C10'
 
 # Choose physically plausible test inputs in the monitor's display units.
-TYPICAL=[1800,85,90,1200,1000,150,1300,400,450,35,25,20,350,300,30,12,10,1,70,25]+[0.5]*6+[12,1.0,1.0,20,40,5]
+TYPICAL=[1800,85,90,1200,1000,150,1300,400,450,35,25,20,350,300,30,12,10,1,70,25]+[0.5]*6+[12,1.0,1.0,20,40,5]+[0,0,30,30]  # 32,33 derived; 34,35 export-only DPF
 
 def fit(call,key,n,sig,factor):
     def get(data):
@@ -150,7 +155,7 @@ def generate(item):
             if not key.endswith('_WERT'):continue
             sig=RESULTS.get(key)
             if desired and desired[0]==key:sig=desired[1]
-            if sig is None or sig in signals or (not diesel and 12<=sig<=18) or (diesel and sig in PETROL):continue
+            if sig is None or sig in signals or (not diesel and (12<=sig<=18 or sig in (34,35))) or (diesel and sig in PETROL):continue
             if four and sig in (24,25):continue
             if sig==17:
                 try:

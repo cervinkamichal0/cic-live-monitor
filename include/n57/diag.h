@@ -2,7 +2,7 @@
 #define N57_DIAG_H
 #include "core.h"
 #define N57_DIAG_BYTES 512
-#define N57_PROFILE_READS 26
+#define N57_PROFILE_READS 28
 #define N57_JOB_STEPS 2
 #define N57_REQUEST_BYTES 128
 #define N57_TAS_ADDRESS 0xf0u
