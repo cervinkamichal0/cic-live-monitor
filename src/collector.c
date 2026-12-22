@@ -25,6 +25,11 @@ static void diag_result(const char *operation,int rc,const N57Response *r)
 {
  fprintf(stderr,"[collector %lu] %s rc=%d ack=%u dde_nrc=%02X tas_nrc=%02X bytes=%u\n",
          (unsigned long)n57_now(),operation,rc,r->ack,r->nrc,r->gateway_nrc,r->size);
+ if(rc<0 && r->size && r->size<=16u){ /* answered, but the value was not accepted: keep it */
+  char raw[36];unsigned i;
+  for(i=0;i<r->size;i++)sprintf(raw+i*2,"%02X",r->bytes[i]);
+  fprintf(stderr,"[collector %lu] %s rejected value, reply=%s\n",(unsigned long)n57_now(),operation,raw);
+ }
 }
 /* Log the diagnosis instances the CIC offers, once per change. */
 static void log_models(void)

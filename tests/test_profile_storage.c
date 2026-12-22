@@ -19,6 +19,12 @@ int main(void){
  r=p.reads[0];r.offset=500;assert(n57_decode(&r,bytes,sizeof bytes,&value)<0);
  r=p.reads[0];r.is_signed=1;r.scale=1;r.signal=N57_CORR1;bytes[3]=0xff;bytes[4]=0xff;
  assert(n57_decode(&r,bytes,sizeof bytes,&value)==0 && value==-1);
+ {/* Full throttle: 65535*0.001526=100.007 is 100 %; a real excess is still refused. */
+  unsigned char full[8];memcpy(full,bytes,sizeof bytes<sizeof full?sizeof bytes:sizeof full);full[3]=full[4]=0xff;
+  r=p.reads[0];r.is_signed=0;r.signal=N57_PEDAL;r.scale=0.001526;r.add=0;
+  assert(n57_decode(&r,full,sizeof bytes,&value)==0 && value==100.0);
+  r.scale=0.00156;assert(n57_decode(&r,full,sizeof bytes,&value)<0);
+ }
  put("N57PROFILE 1\nname fixture\ntarget 12\ntester f4\nverified 1\n");
  assert(n57_profile_load("out/host/test.profile",&p,err,sizeof err)<0);
  put("N57PROFILE 1\nname fixture\ntarget 12\ntester f4\nverified 0\nread 0 2e1234 6e1234 3 2 0 0 1 0\n");

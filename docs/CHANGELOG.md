@@ -2,6 +2,12 @@
 
 Versions follow `N57_VERSION` in `include/n57/core.h`.
 
+## 0.5.6 - Accelerator at full throttle
+
+- The accelerator shows 100 % at full throttle. The rounded scale gave 100.007 % and the value was discarded, in
+  16 engine profiles.
+- The log keeps the raw reply of every discarded value.
+
 ## 0.5.5 - Stay open while the screen is being sent
 
 - Fixes the app closing with *Service not responding* three to four seconds after opening. The graphics process

@@ -183,7 +183,12 @@ int n57_decode(const N57Read *r,const unsigned char *bytes,unsigned size,double 
  if(r->bit_mask)decoded=(raw&r->bit_mask)?1.0:0.0;
  else if(r->is_signed && (raw&(1u<<(r->width*8-1))))decoded-=pow(2.0,(double)(r->width*8));
  decoded=decoded*r->scale+r->add;
- if(!isfinite(decoded) || !N57_READABLE(r->signal) || decoded<n57_definition[r->signal].min ||
-    decoded>n57_definition[r->signal].max)return -1;
+ if(!isfinite(decoded) || !N57_READABLE(r->signal))return -1;
+ {
+  /* Rounded scales overshoot at full range: 65535*0.001526 is 100.007 % at full throttle. */
+  double min=n57_definition[r->signal].min,max=n57_definition[r->signal].max,slack=(max-min)*0.001;
+  if(decoded<min-slack || decoded>max+slack)return -1;
+  if(decoded<min)decoded=min;else if(decoded>max)decoded=max;
+ }
  *value=decoded;return 0;
 }
