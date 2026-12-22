@@ -349,6 +349,22 @@ static unsigned long build_key(const N57Model *m)
 static void set_text(lv_obj_t *o,const char *s){char text[192];s=display_text(s,spanish,text,sizeof text);if(strcmp(lv_label_get_text(o),s))lv_label_set_text(o,s);}
 static void set_color(lv_obj_t *o,unsigned rgb)
 {lv_color_t c=lv_color_hex(rgb);if(lv_obj_get_style_text_color(o,0).full!=c.full)lv_obj_set_style_text_color(o,c,0);}
+unsigned n57_ui_dirty(lv_area_t *out,unsigned max)
+{
+ lv_disp_t *d=_lv_refr_get_disp_refreshing();lv_area_t all;unsigned i,n=0;unsigned long sum=0;
+ if(!d || !max)return 0;
+ for(i=0;i<d->inv_p;i++){
+  const lv_area_t *a=&d->inv_areas[i];
+  if(d->inv_area_joined[i])continue;
+  if(!sum)all=*a;else _lv_area_join(&all,&all,a);
+  sum+=lv_area_get_size(a);
+  if(n<max)out[n]=*a;
+  n++;
+ }
+ /* One transfer when separate ones would save little. */
+ if(n>max || (n>1 && lv_area_get_size(&all)<=sum+sum/4)){out[0]=all;n=1;}
+ return n;
+}
 int n57_ui_init(N57Ui *u,int w,int h)
 {
  memset(u,0,sizeof *u);if(w<640 || h<400 || w>2048 || h>1024)return -1;
@@ -378,8 +394,11 @@ void n57_ui_update(N57Ui *u,const N57Model *m,uint32_t now)
   set_color(u->status,alert?TEXT:MUTED);
   {lv_color_t bg=lv_color_hex(alert?HOT:PANEL2);
    if(lv_obj_get_style_bg_color(u->status,0).full!=bg.full)lv_obj_set_style_bg_color(u->status,bg,0);}
-  if(alert || !m->available || m->page==N57_DIAG_PAGE)lv_obj_clear_flag(u->status,LV_OBJ_FLAG_HIDDEN);
-  else lv_obj_add_flag(u->status,LV_OBJ_FLAG_HIDDEN);
+  /* Clearing or setting the flag repaints even when it does not change. */
+  {int hide=!(alert || !m->available || m->page==N57_DIAG_PAGE);
+   if(hide!=(int)lv_obj_has_flag(u->status,LV_OBJ_FLAG_HIDDEN)){
+    if(hide)lv_obj_add_flag(u->status,LV_OBJ_FLAG_HIDDEN);else lv_obj_clear_flag(u->status,LV_OBJ_FLAG_HIDDEN);
+   }}
  }
  for(i=0;i<N57_SIGNALS;i++)if(u->values[i]){
   if(n57_valid(m,i,now)){

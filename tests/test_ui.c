@@ -4,10 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-static unsigned char *pixels;static unsigned width,height,presents;
+static unsigned char *pixels;static unsigned width,height,presents;static unsigned long sent;
 static void flush(lv_disp_drv_t *d,const lv_area_t *a,lv_color_t *c){
  /* Direct mode, as in the renderer: LVGL drew into pixels already. */
  assert(a->x1>=0 && a->y1>=0 && a->x2<(int)width && a->y2<(int)height && (unsigned char *)c==pixels);
+ {lv_area_t part[8];unsigned k,n=n57_ui_dirty(part,8);assert(n);
+  for(k=0;k<n;k++){assert(part[k].x1>=0 && part[k].y1>=0 && part[k].x2<(int)width && part[k].y2<(int)height);sent+=lv_area_get_size(&part[k]);}}
  ++presents;lv_disp_flush_ready(d);
 }
 static void opaque(void){unsigned i;for(i=0;i<width*height;i++)assert(pixels[i*4+3]==0xff);}
@@ -125,6 +127,21 @@ int main(int argc,char **argv){
  assert(ui.values[N57_IAT] && !ui.values[N57_CORR6]);
  m.page=N57_CHARTS;n57_available(&m,N57_BIT(N57_RPM));
  n57_ui_update(&ui,&m,0);assert(ui.series[0] && !ui.series[1] && !ui.series[2]);
+ {/* Idle screens send nothing; a changed value sends only its own area. */
+  N57Ui quiet;unsigned known;
+  for(known=0;known<2;known++){
+   assert(n57_ui_init(&quiet,(int)width,(int)height)==0);
+   n57_init(&m,0);n57_available(&m,known?N57_BIT(N57_RPM)|N57_BIT(N57_COOLANT)|N57_BIT(N57_OIL):0);m.live_only=1;
+   if(known)m.page=N57_DRIVE;
+   n57_ui_update(&quiet,&m,1000);lv_refr_now(display);sent=presents=0;
+   for(i=0;i<20;i++){n57_ui_update(&quiet,&m,1000+i*33u);lv_refr_now(display);}
+   assert(!presents && !sent);
+   if(known)n57_sample(&m,N57_RPM,2500,2000,N57_DIAG);else strcpy(m.status,"Identificando ECU / FA");
+   n57_ui_update(&quiet,&m,2000);lv_refr_now(display);
+   assert(presents==1 && sent && sent<(unsigned long)width*height/8);
+   n57_ui_finish(&quiet);
+  }
+ }
  {/* As the renderer starts: a new screen with no ECU identified yet, then identified and lost again. */
   N57Ui fresh;unsigned es,stage,l;
   static const N57Mask masks[]={0,N57_BIT(N57_RPM)|N57_BIT(N57_COOLANT),0};

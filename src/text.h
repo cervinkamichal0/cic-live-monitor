@@ -29,6 +29,8 @@ static const struct {const char *es,*en;} translations[]={
     {"Registro detenido: almacenamiento no disponible","Logging stopped: storage unavailable"},
     {"Se requiere perfil e identidad ECU verificados","Verified ECU profile and identity required"},
     {"Lectura no disponible / respuesta rechazada","Read unavailable / response rejected"},
+    {"Sin respuesta de la ECU / poner contacto","No reply from the ECU / switch the ignition on"},
+    {"Servicio de diagnosis no disponible","Diagnosis service unavailable"},
     {"Identificando ECU","Identifying ECU"},
     {"ECU identificada / valores de solo lectura","ECU identified / read-only data"},
     {"Operacion anterior pendiente de confirmar","Previous operation pending"},

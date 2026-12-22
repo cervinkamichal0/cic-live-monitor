@@ -5,6 +5,7 @@
  * Car 2026-12-20: tester F7/FA reaches the DDE (PT-CAN); F4 only K-CAN. */
 #include "n57/diag.h"
 #include <string.h>
+#include <stdio.h>
 #include <errno.h>
 #ifdef _WIN32
 #include <winsock2.h>
@@ -166,6 +167,7 @@ int n57_session_open_moip(N57Session *s,unsigned target,unsigned tester)
  if(n57_session_attach(s,&moip_ops,m,target,tester)){moip_close(m);return -1;}
  return 0;
 fail:
+ fprintf(stderr,"[moip] 06/%02X open failed: network=%d registry=%d errno=%d\n",tester,m->network,m->snapshot,errno);
  moip_close(m);return -1;
 fail_nosock:
 #ifdef _WIN32

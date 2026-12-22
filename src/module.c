@@ -151,7 +151,7 @@ static void *worker(void *unused)
      failure("Vista cerrada");
     }
    }
-   if((uint32_t)(n57_now()-heartbeat)>(ready?3000u:10000u) ||
+   if((uint32_t)(n57_now()-heartbeat)>(ready?8000u:10000u) ||
       (collect>0 && waitpid(collect,&status,WNOHANG)==collect)){
     failure("Servicio sin respuesta; volver a abrir");
    }

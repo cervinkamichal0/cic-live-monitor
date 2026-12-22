@@ -2,6 +2,23 @@
 
 Versions follow `N57_VERSION` in `include/n57/core.h`.
 
+## 0.5.5 - Stay open while the screen is being sent
+
+- Fixes the app closing with *Service not responding* three to four seconds after opening. The graphics process
+  reported only after drawing, and two full screens in a row took longer than the supervisor waited.
+- The first screen is drawn once, already in the CIC language.
+
+## 0.5.4 - Fast screen and reliable identification
+
+- Only the areas that changed are sent to the display. Since 0.5.0 the whole screen was sent on every change,
+  about one second each time, and it was sent all the time even with nothing new. The CPU load also kept the
+  diagnosis service of the CIC from answering.
+- The renderer always leaves at least half of the CPU free.
+- Identification asks KWP and UDS in one session per diagnosis instance and keeps the instance that answered.
+  A lost connection is repeated instead of starting a search of up to 40 s. The status line shows the instance
+  being tried, or that the ECU does not answer.
+- The log states why a MOIP session could not be opened.
+
 ## 0.5.3 - Fix the crash before the ECU is identified
 
 - Fixes the graphics process closing about two seconds after opening the app, on every car, from 0.5.0 to

@@ -13,15 +13,25 @@
 #define N57_FRAME_MS 33u   /* LVGL refresh period */
 #define N57_PAINT_MS 33u   /* model -> widgets (needle easing runs at this rate) */
 #define N57_LOOP_MS 8u
+#define N57_REST_MAX_MS 300u
 #define N57_EASE_OFF_MS 40u /* average frame render above this: needles jump */
 #define N57_EASE_ON_MS 25u
 static volatile sig_atomic_t stopped;
 static void stop(int s){(void)s;stopped=1;}
 typedef struct {
  const CicFwGfxV1 *api;void *ctx;unsigned char *pixels;unsigned width,height;int error;
- int rect,shown,dirty,x1,y1,x2,y2; /* rect: provider has present_rect (CFW >= 0.8.3) */
+ int rect,shown; /* rect: provider has present_rect (CFW >= 0.8.3) */
  unsigned frames,present_ms,present_max;unsigned long pixels_sent; /* perf window */
 } Frame;
+/* The supervisor closes the app after a silence. A full transfer takes about one second on
+   the CIC, so report from inside the drawing as well, not only once per loop. */
+static struct {int fd;const char *path;uint32_t sent;} pulse;
+static void heartbeat(void)
+{
+ uint32_t now=n57_now();
+ if(!pulse.path || (uint32_t)(now-pulse.sent)<300u)return;
+ n57_ipc_send(pulse.fd,pulse.path,"N57/1 ALIVE");pulse.sent=now;
+}
 static void flush(lv_disp_drv_t *drv,const lv_area_t *a,lv_color_t *c)
 {
  Frame *f=drv->user_data;int y=0;unsigned row=(unsigned)(a->x2-a->x1+1);size_t i;
@@ -35,19 +45,22 @@ static void flush(lv_disp_drv_t *drv,const lv_area_t *a,lv_color_t *c)
    unsigned char *d=f->pixels;size_t n=(size_t)f->width*f->height;
    for(i=0;i<n;i++)d[i*4+3]=0xff;
   }
-  if(!f->dirty){f->x1=a->x1;f->y1=a->y1;f->x2=a->x2;f->y2=a->y2;f->dirty=1;}
-  else {if(a->x1<f->x1)f->x1=a->x1;if(a->y1<f->y1)f->y1=a->y1;if(a->x2>f->x2)f->x2=a->x2;if(a->y2>f->y2)f->y2=a->y2;}
   if(lv_disp_flush_is_last(drv)){
-   int rc;uint32_t t0=n57_now(),dt;
-   /* Only the changed bounding box travels to the overlay once it is shown. */
-   if(f->rect && f->shown)
-    rc=f->api->present_rect(f->ctx,f->pixels+((unsigned)f->y1*f->width+(unsigned)f->x1)*4,f->width*4,
-                            f->x1,f->y1,f->x2-f->x1+1,f->y2-f->y1+1);
-   else rc=f->api->present(f->ctx,f->pixels,f->width*4);
+   int rc=0;uint32_t t0=n57_now(),dt;lv_area_t part[8];unsigned k,parts=n57_ui_dirty(part,8);
+   /* In direct mode LVGL reports the whole screen here. A full transfer takes about one
+      second on the CIC, so only the areas that changed travel once the overlay is shown. */
+   heartbeat();
+   if(f->rect && f->shown && parts){
+    for(k=0;k<parts && !rc;k++){
+     int w=lv_area_get_width(&part[k]),h=lv_area_get_height(&part[k]);
+     rc=f->api->present_rect(f->ctx,f->pixels+((unsigned)part[k].y1*f->width+(unsigned)part[k].x1)*4,
+                             f->width*4,part[k].x1,part[k].y1,w,h);
+     f->pixels_sent+=(unsigned long)w*(unsigned long)h;heartbeat();
+    }
+   }else {rc=f->api->present(f->ctx,f->pixels,f->width*4);f->pixels_sent+=(unsigned long)f->width*f->height;}
    if(rc)f->error=1;else f->shown=1;
+   heartbeat();
    dt=n57_now()-t0;f->frames++;f->present_ms+=dt;if(dt>f->present_max)f->present_max=dt;
-   f->pixels_sent+=(unsigned long)(f->x2-f->x1+1)*(unsigned long)(f->y2-f->y1+1);
-   f->dirty=0;
   }
  }
  lv_disp_flush_ready(drv);
@@ -67,7 +80,7 @@ int main(int argc,char **argv)
  void *library=NULL;Frame frame;static N57Model model;N57Ui ui;const CicFwGfxV1 *api;
  lv_disp_draw_buf_t buffer;lv_disp_drv_t driver;lv_disp_t *display=NULL;
  char ui_path[96],ctl[96],super[96],settings[448],packet[N57_WIRE_MAX];
- uint32_t last,now,paint,alive,perf,dtc_generation=0;unsigned cycles=0,render_ms=0,render_max=0,update_ms=0;unsigned freeze_reply=0;N57Pending pending;
+ uint32_t last,now,paint,alive,perf,dtc_generation=0;unsigned cycles=0,render_ms=0,render_max=0,update_ms=0;unsigned freeze_reply=0,language=0;uint32_t begun;N57Pending pending;
  unsigned long parent;char *end;int width=0,height=0,fd=-1,result=1,ui_ready=0;
  memset(&frame,0,sizeof frame);
 #ifdef N57_PRODUCTION
@@ -114,12 +127,13 @@ int main(int argc,char **argv)
 #endif
  if(!model.demo){n57_available(&model,0);model.live_only=1;}
  last=paint=alive=perf=n57_now();n57_ipc_send(fd,super,"N57/1 READY");result=0;
+ pulse.fd=fd;pulse.path=super;pulse.sent=last;begun=last;
  while(!stopped && !frame.error && (unsigned long)getppid()==parent){
-  int n;now=n57_now();
+  int n;unsigned rest=N57_LOOP_MS;now=n57_now();
   while((n=n57_ipc_recv(fd,packet,sizeof packet))>0){
    unsigned key,steps,pressed;int used=0;
-   if(!strcmp(packet,"N57/1 LANG es"))model.spanish=1;
-   else if(!strcmp(packet,"N57/1 LANG en"))model.spanish=0;
+   if(!strcmp(packet,"N57/1 LANG es"))model.spanish=language=1;
+   else if(!strcmp(packet,"N57/1 LANG en")){model.spanish=0;language=1;}
    else if(!strncmp(packet,"N57/1 S ",8) || !strncmp(packet,"N57/1 X ",8))n57_wire_read(&model,packet,(size_t)n);
    else if(sscanf(packet,"N57/1 K %u %u %u %n",&key,&steps,&pressed,&used)==3 && used && !packet[used]){
     unsigned previous=model.secondary;
@@ -172,6 +186,8 @@ int main(int argc,char **argv)
     }
    }else if(sscanf(packet,"N57/1 LOGSTATE %u %u",&key,&steps)==2){model.logging=key!=0;model.log_error=steps!=0;}
   }
+  /* The language arrives right after READY: drawing before it would cost a second full screen. */
+  if(!language && (uint32_t)(now-begun)<400u){n57_sleep(N57_LOOP_MS);continue;}
   n57_tick(&model,now);lv_tick_inc((uint32_t)(now-last));last=now;
   if(pending.id && (uint32_t)(now-pending.sent)>=250u){
    if(!n57_ipc_send(fd,ctl,pending.packet))pending.sent=now;
@@ -180,7 +196,9 @@ int main(int argc,char **argv)
    uint32_t t0=n57_now();n57_ui_update(&ui,&model,now);update_ms+=n57_now()-t0;paint=now;
   }
   {uint32_t t0=n57_now(),dt;unsigned before=frame.frames;lv_timer_handler();dt=n57_now()-t0;
-   if(frame.frames!=before){cycles++;render_ms+=dt;if(dt>render_max)render_max=dt;}}
+   if(frame.frames!=before){cycles++;render_ms+=dt;if(dt>render_max)render_max=dt;}
+   /* Leave at least half of the CPU to the CIC: its diagnosis service stops answering otherwise. */
+   if(dt>rest)rest=dt>N57_REST_MAX_MS?N57_REST_MAX_MS:dt;}
   if((uint32_t)(now-perf)>=5000u){
    unsigned span=(unsigned)(now-perf),f=frame.frames;
    /* render_* includes present_*: LVGL calls flush inside lv_timer_handler. */
@@ -197,10 +215,9 @@ int main(int argc,char **argv)
    frame.frames=frame.present_ms=frame.present_max=0;frame.pixels_sent=0;cycles=render_ms=render_max=update_ms=0;perf=now;
   }
   if((uint32_t)(now-alive)>=300u){
-   n57_ipc_send(fd,super,"N57/1 ALIVE");
    snprintf(packet,sizeof packet,"N57/1 PAGE %u %llx %u",model.page,(unsigned long long)n57_needed(&model),model.secondary);n57_ipc_send(fd,ctl,packet);alive=now;
   }
-  n57_sleep(N57_LOOP_MS);
+  heartbeat();n57_sleep(rest);
  }
  if(frame.error)result=1;
 finish:

@@ -110,6 +110,46 @@ const CicFwGfxV1 *cicfw_gfx_query(void){return &api;}
             proc.terminate();log=proc.communicate(timeout=5)[1]
         self.assertIn(b'shown=1 error=0',log)
 
+    def test_slow_display_keeps_the_heartbeat(self):
+        """E90: a full transfer takes about 1 s, the first one 1.6 s. The supervisor must not see a silence."""
+        self.build_renderer()
+        sdk=Path(os.environ.get('CFW_SDK_DIR','/cfw'))
+        if not (sdk/'lvgl-sdk.json').is_file():sdk=sdk/'out/sdk'
+        source=self.out/'slow.c'
+        source.write_text('''#include "cicfw/gfx.h"
+#include <unistd.h>
+static int first=1;
+static int op(void **c,int *w,int *h){*c=(void*)1;*w=1280;*h=480;return 0;}
+static int pr(void *c,const unsigned char *p,unsigned s){(void)c;(void)p;(void)s;usleep(first?1600000:1050000);first=0;return 0;}
+static int rr(void *c,const unsigned char *p,unsigned s,int x,int y,int w,int h){(void)c;(void)p;(void)s;(void)x;(void)y;
+ usleep((unsigned)((double)w*h/614400*1050000));return 0;}
+static int cl(void *c){(void)c;return 0;}
+static int re(void){return 0;}
+static const CicFwGfxV1 api={1,sizeof(CicFwGfxV1),op,pr,cl,re,rr};
+const CicFwGfxV1 *cicfw_gfx_query(void){return &api;}
+''')
+        subprocess.run(['gcc','-shared','-fPIC','-I'+str(sdk/'include'),str(source),'-o',str(self.out/'slow.so')],check=True)
+        session=self.out/'slow';session.mkdir()
+        with socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM) as server:
+            server.bind(str(session/'super'));server.settimeout(8)
+            proc=subprocess.Popen([str(self.out/'n57-render'),str(session),str(session),str(self.out/'slow.so'),
+                                   '--real',str(os.getpid())],stderr=subprocess.DEVNULL)
+            try:
+                start=last=time.monotonic();gap=0;ready=False;stage=0
+                while time.monotonic()-start<9:
+                    packet=server.recv(512)
+                    now=time.monotonic()
+                    if ready:gap=max(gap,now-last)
+                    ready=True;last=now
+                    if packet.startswith(b'N57/1 READY') and not stage:
+                        stage=1;server.sendto(b'N57/1 LANG es',str(session/'ui'))
+                    if stage==1 and now-start>3:
+                        stage=2;server.sendto(b'N57/1 CAP 7fff 0 1 DDE / D73N57B0 N57',str(session/'ui'))
+            finally:
+                proc.terminate();proc.wait()
+        self.assertEqual(stage,2)
+        self.assertLess(gap,2.0,'the renderer was silent for %.1f s'%gap)
+
     def test_backpressure_recovers_snapshots_and_commands_are_deduplicated(self):
         session=self.out/'pressure';session.mkdir();data=self.out/'pressure-data';data.mkdir()
         ui=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM);ui.bind(str(session/'ui'));ui.settimeout(.2)
