@@ -26,6 +26,21 @@ static void diag_result(const char *operation,int rc,const N57Response *r)
  fprintf(stderr,"[collector %lu] %s rc=%d ack=%u dde_nrc=%02X tas_nrc=%02X bytes=%u\n",
          (unsigned long)n57_now(),operation,rc,r->ack,r->nrc,r->gateway_nrc,r->size);
 }
+/* Log the diagnosis instances the CIC offers, once per change. */
+static void log_models(void)
+{
+ static unsigned char last[32];static int logged;char line[200];unsigned i,at=0;
+ if(logged && !memcmp(last,n57_moip_models,sizeof last))return;
+ memcpy(last,n57_moip_models,sizeof last);logged=1;line[0]=0;
+ for(i=0;i<256u && at+4u<sizeof line;i++)if(last[i>>3]&(1u<<(i&7u))){sprintf(line+at," %02X",i);at+=3u;}
+ fprintf(stderr,"[collector %lu] MOIP registry 06:%s\n",(unsigned long)n57_now(),line);
+}
+static int open_moip(N57Session *s,unsigned target,unsigned tester)
+{
+ int rc=n57_session_open_moip(s,target,tester);log_models();
+ if(rc)fprintf(stderr,"[collector %lu] MOIP 06/%02X open failed\n",(unsigned long)n57_now(),tester);
+ return rc;
+}
 static int identify(N57Session *s,const N57Profile *p,N57Response *r)
 {
  static const unsigned char req[]={0x22,0xf1,0x50},pre[]={0x62,0xf1,0x50};
@@ -35,27 +50,32 @@ static int identify(N57Session *s,const N57Profile *p,N57Response *r)
   fprintf(stderr,"[collector %lu] identify via MOIP 06/%02X KWP 1A80 DDE=%02X\n",
           (unsigned long)n57_now(),p->tester,p->target);
   memset(r,0,sizeof *r);
-  if(!s->opened && n57_session_open_moip(s,p->target,p->tester))return -1;
+  if(!s->opened && open_moip(s,p->target,p->tester))return -1;
   return n57_session_query(s,kreq,2,kpre,2,r);
  }
  /* UDS DDE (F-series): HSFZ 6801 never reaches CAN, so use MOIP and try each
     tester route. 22 F150 binds the profile; 22 F18C (serial) only proves the
     route when F150 stays silent and leaves the identity unverified. */
  {
-  static const unsigned char testers[]={0xf7,0xfa,0xf4};
+  unsigned char testers[8]={0xf7,0xfa,0xf4};unsigned count=3,extra=0xe0;
   static const unsigned char sreq[]={0x22,0xf1,0x8c},spre[]={0x62,0xf1,0x8c};
   unsigned t;rc=-1;
-  for(t=0;t<sizeof testers;t++){
+  for(t=0;;t++){
+   if(t==count){ /* then any other instance the CIC offers */
+    while(extra<0xffu && (!(n57_moip_models[extra>>3]&(1u<<(extra&7u))) || memchr(testers,(int)extra,count)))++extra;
+    if(extra>=0xffu || count>=sizeof testers)break;
+    testers[count++]=(unsigned char)extra++;
+   }
    N57Response serial;int src;
    if(s->opened && s->tester!=testers[t])n57_session_close(s);
    fprintf(stderr,"[collector %lu] identify via MOIP 06/%02X UDS 22F150 DDE=%02X\n",
            (unsigned long)n57_now(),testers[t],p->target);
    memset(r,0,sizeof *r);
-   if(!s->opened && n57_session_open_moip(s,p->target,testers[t])){rc=-1;continue;}
+   if(!s->opened && open_moip(s,p->target,testers[t])){rc=-1;continue;}
    rc=n57_session_query(s,req,3,pre,3,r);
    diag_result("identify UDS 22F150",rc,r);
    if(!rc)return 0;
-   if(!s->opened && n57_session_open_moip(s,p->target,testers[t]))continue;
+   if(!s->opened && open_moip(s,p->target,testers[t]))continue;
    memset(&serial,0,sizeof serial);
    src=n57_session_query(s,sreq,3,spre,3,&serial);
    diag_result("identify UDS 22F18C",src,&serial);

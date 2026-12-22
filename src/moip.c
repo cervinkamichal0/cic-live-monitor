@@ -38,6 +38,7 @@ static int again(void){return errno==EAGAIN||errno==EWOULDBLOCK||errno==EINTR;}
 typedef struct { Sock s; unsigned tester; int open, network, snapshot, listed; unsigned char rx[2048]; } Moip;
 static Moip g_moip = { BADSOCK, 0, 0, -1, 0, 0, {0} };
 unsigned n57_moip_port = 10200u;
+unsigned char n57_moip_models[32];
 
 static int wait_io(Sock s,int wr,uint32_t deadline)
 {
@@ -79,7 +80,12 @@ static int next_frame(Moip *m,uint32_t deadline,unsigned *len_out)
   int change=m->rx[9]?4:(len>12u?m->rx[12]:-1),found=0;
   i=m->rx[9]?12u:13u;
   if(change<0 || (len-i)%4u)return -1;
-  for(;i<len;i+=4u)if(m->rx[i+2]==6 && m->rx[i+3]==m->tester)found=1;
+  if(change==4)memset(n57_moip_models,0,sizeof n57_moip_models);
+  for(;i<len;i+=4u)if(m->rx[i+2]==6){
+   unsigned inst=m->rx[i+3],bit=1u<<(inst&7u);
+   if(inst==m->tester)found=1;
+   if(change>=3)n57_moip_models[inst>>3]|=(unsigned char)bit;else n57_moip_models[inst>>3]&=(unsigned char)~bit;
+  }
   if(change==4){m->snapshot=1;m->listed=found;}
   else if(change<2 && m->listed && !found)return -1;            /* our model withdrawn */
  }

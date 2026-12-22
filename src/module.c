@@ -169,7 +169,9 @@ static void *worker(void *unused)
 #endif
 static int available(const CicFwHostV1 *h)
 {
- return h->struct_size>=sizeof(CicFwHostV1) &&
+ /* Require only the members used here: later SDKs append fields that an older,
+    compatible CFW does not provide. */
+ return h->struct_size>=offsetof(CicFwHostV1,spawn_logged)+sizeof(h->spawn_logged) &&
   (h->capabilities&(CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY))==(CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY) &&
   h->gfx_library && h->gfx_library[0]=='/' && strlen(h->gfx_library)<sizeof g.gfx
 #ifndef N57_MODULE_TEST

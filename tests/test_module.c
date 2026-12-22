@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "cicfw/module.h"
 #include <assert.h>
 #include "n57/link_check.h"
@@ -38,6 +39,8 @@ int main(void){
  m->select(self,1);assert(!enters && !n57_test_mode());
  m->select(self,0);assert(!enters && strstr(message,"CFW"));m->shutdown(self);
  h.capabilities=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
+ /* CFW older than the SDK: host ends at spawn_logged, without the later fields. */
+ h.struct_size=offsetof(CicFwHostV1,spawn_logged)+sizeof h.spawn_logged;
  assert(m->init(&h,&self)==0);m->select(self,0);assert(enters==1 && n57_test_mode()==2);
  memset(&key,0,sizeof key);key.struct_size=sizeof key;key.key=8;key.pressed=1;key.steps=1;
  m->event(self,CICFW_MOD_EV_KEY,8,&key);

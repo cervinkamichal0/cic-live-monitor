@@ -79,6 +79,8 @@ void n57_session_close(N57Session *s);
 /* MOIP (127.0.0.1:10200) as model 06/<tester>; F7 reaches the DDE in the
  * E90 (car 2026-12-20). Raw KWP/UDS frames, read-only guard still applies. */
 extern unsigned n57_moip_port;
+/* 06/xx instances seen in the last registry (bitmap). */
+extern unsigned char n57_moip_models[32];
 int n57_session_open_moip(N57Session *s,unsigned target,unsigned tester);
 /* Optional wire trace (car diagnosis): what = "tx", "rx", or a reason. */
 extern void (*n57_diag_trace)(const char *what,const unsigned char *bytes,unsigned size);

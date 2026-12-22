@@ -2,6 +2,13 @@
 
 Versions follow `N57_VERSION` in `include/n57/core.h`.
 
+## 0.5.2 - Start on CFW older than the build SDK
+
+- Fixes "Update CFW: missing graphics, keys or focus" on CFW versions before 0.9.1. The module compared the
+  host structure with the full size in the build SDK; it now requires only the fields it uses.
+- UDS identification also tries the other diagnosis instances the CIC offers after F7, FA and F4.
+- The plugin log records the `06/xx` instances of the MOIP registry and every session that cannot be opened.
+
 ## 0.5.1 - UDS identification over MOIP
 
 - UDS engine ECUs (F-series, e.g. D73N57E0) are identified over MOIP instead of the local HSFZ router,
